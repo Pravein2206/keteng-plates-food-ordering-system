@@ -517,6 +517,14 @@ pages their own header.
   staff pages now get their own header.
 - **Misleading error:** a staff page that failed to load said "couldn't load the menu". Staff pages
   now have their own error message with Try again.
+- **After our own look at the pages:** we removed the small orange labels and descriptions above
+  the titles, made the order queue open on today (newest first) with a day picker, and added
+  "Last updated · Refresh now" plus a "New orders or changes" bar to the queue. Unlike the kitchen
+  page, coming back to the tab only shows the bar, so a half-typed reject reason is never lost.
+- **Sample data:** we asked for test orders. The agent wrote `supabase/dev/sample-orders.sql`
+  (12 fake orders for today, 3 per batch) as a script, not a migration, so it never reaches the real
+  shop database.
+- The background check returns only order ids and states, not customer details.
 - *Team review:* add anything the reviewer changes here.
 
 ### What we learned

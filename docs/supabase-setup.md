@@ -136,6 +136,19 @@ staff-only `mark_customer_messaged` function, and updates `review_payment` so th
 Reject and Undo all clear that time. The app only knows WhatsApp was opened, not whether staff
 pressed send.
 
+### Sample orders for testing (development database only)
+
+`supabase/dev/` holds helper scripts. They are **not migrations**: never run them on the real shop
+database.
+
+- `sample-orders.sql` **deletes every order**, then adds 12 fake orders for today: for each batch,
+  1 Verified, 1 Needs review and 1 Awaiting receipt. Run it again any time to reset.
+- `remove-sample-orders.sql` deletes only those sample orders.
+
+Run them in the SQL Editor like a migration. The last query in `sample-orders.sql` should show 12
+orders, 3 per batch. Sample orders have no real receipt picture, so "View receipt" shows an error
+for them.
+
 ## Good to know
 
 - **Free projects pause after about a week with no activity.** Restoring takes one click in the
