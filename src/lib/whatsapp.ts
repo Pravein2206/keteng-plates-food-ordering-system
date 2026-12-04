@@ -22,6 +22,19 @@ export function buildPaymentRejectedMessage(order: {
   );
 }
 
+// For an order rejected before any receipt arrived (not paid in time, etc.).
+export function buildOrderCancelledMessage(order: {
+  reference: string;
+  totalSen: number;
+  reason: string;
+}): string {
+  return (
+    `Hi, this is Keteng Plates about order ${order.reference} (${formatRinggit(order.totalSen)}). ` +
+    `Your order has been cancelled: ${order.reason}. ` +
+    "If you think this is a mistake, please reply here."
+  );
+}
+
 export function buildWhatsAppLink(phoneNumber: string, message: string): string | null {
   const number = toWhatsAppNumber(phoneNumber);
   if (!number) return null;

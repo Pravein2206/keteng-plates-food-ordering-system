@@ -76,9 +76,15 @@ export function isPaymentStatus(value: unknown): value is PaymentStatus {
 // --- Staff review ---------------------------------------------------------------
 
 export const REJECTION_REASONS = [
+  // For orders with a receipt (Needs review).
   "wrong_amount",
   "payment_not_received",
   "unclear_receipt",
+  // For orders that never got a receipt (Awaiting receipt).
+  "not_paid_in_time",
+  "delivery_time_passed",
+  "customer_cancelled",
+  // Either.
   "other",
 ] as const;
 export type RejectionReason = (typeof REJECTION_REASONS)[number];
@@ -87,8 +93,20 @@ export const REJECTION_REASON_LABELS: Record<RejectionReason, string> = {
   wrong_amount: "Wrong amount",
   payment_not_received: "Payment not received",
   unclear_receipt: "Wrong or unclear receipt",
+  not_paid_in_time: "No payment received in time",
+  delivery_time_passed: "Delivery time has passed",
+  customer_cancelled: "Customer asked to cancel",
   other: "Other",
 };
+
+// The reasons staff can pick, depending on whether the customer uploaded a receipt.
+// The database (0007_reject_unpaid_orders.sql) enforces the same rule.
+export function rejectionReasonsFor(status: PaymentStatus): RejectionReason[] {
+  if (status === "awaiting_receipt") {
+    return ["not_paid_in_time", "delivery_time_passed", "customer_cancelled", "other"];
+  }
+  return ["wrong_amount", "payment_not_received", "unclear_receipt", "other"];
+}
 
 export const REVIEW_NOTE_MAX_LENGTH = 300;
 
@@ -97,6 +115,9 @@ export type ReviewAction = "verify" | "reject" | "undo";
 // Which buttons staff see for each status.
 export function getAllowedReviewActions(status: PaymentStatus): ReviewAction[] {
   switch (status) {
+    case "awaiting_receipt":
+      // E.g. never paid, or the delivery time has passed.
+      return ["reject"];
     case "pending_review":
       return ["verify", "reject"];
     case "verified":

@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { PaymentReviewPanel } from "@/components/PaymentReviewPanel";
-import { StaffLogoutButton } from "@/components/StaffLogoutButton";
+import { StaffOrdersToolbar } from "@/components/StaffOrdersToolbar";
+import { staffOrdersHref } from "@/lib/staff-orders-href";
+import { isDateString, malaysiaDateOf } from "@/lib/malaysia-day";
 import { formatRinggit } from "@/lib/money";
 import { isPaymentStatus, PAYMENT_STATUS_LABELS, PAYMENT_STATUSES, type PaymentStatus } from "@/lib/payment-receipt";
-import { getStaffOrders } from "@/lib/staff-orders";
+import { getStaffOrders, ordersFingerprint } from "@/lib/staff-orders";
 import { createClient } from "@/lib/supabase/server";
 
 export const instant = false;
@@ -23,24 +26,31 @@ const filters:{ label: string; status?: PaymentStatus }[] = [
 ];
 
 export default async function StaffOrdersPage({ searchParams }: PageProps<"/staff/orders">) {
-  const requestedStatus = (await searchParams).status;
+  const { status: requestedStatus, date: requestedDate } = await searchParams;
   const status = isPaymentStatus(requestedStatus) ? requestedStatus : undefined;
+  // Wait for the real request before reading the clock, so "today" is never cached.
+  await connection();
+  const now = new Date();
+  const today = malaysiaDateOf(now);
+  // Days after today have no orders (same-day orders only), so show today instead.
+  const date = isDateString(requestedDate) && requestedDate <= today ? requestedDate : today;
 
   const client = await createClient();
-  const orders = await getStaffOrders(client, status);
+  const orders = await getStaffOrders(client, { date, status });
   if (orders === null) redirect("/staff/login");
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#e6dfd3] pb-6">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#e87932]">Operations</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#143f31]">Staff order queue</h1>
-          <p className="mt-2 text-sm text-[#627269]">
-            Customer order details are visible only to authorized staff.
-          </p>
-        </div>
-        <StaffLogoutButton />
+      <header className="mb-6 border-b border-[#e6dfd3] pb-5">
+        <h1 className="text-3xl font-bold tracking-tight text-[#143f31]">Orders</h1>
+        <StaffOrdersToolbar
+          key={now.toISOString()}
+          date={date}
+          today={today}
+          status={status}
+          fingerprint={ordersFingerprint(orders)}
+          loadedAt={now.toISOString()}
+        />
       </header>
 
       <nav aria-label="Filter by payment status" className="-mx-4 mb-6 overflow-x-auto px-4">
@@ -50,7 +60,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
             return (
               <li key={filter.label} className="shrink-0">
                 <Link
-                  href={filter.status ? `/staff/orders?status=${filter.status}` : "/staff/orders"}
+                  href={staffOrdersHref(date, today, filter.status)}
                   aria-current={isActive ? "page" : undefined}
                   className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${
                     isActive
@@ -69,8 +79,8 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
       {orders.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-[#d8d0c3] bg-white px-4 py-10 text-center text-[#627269]">
           {status
-            ? `No orders with status “${PAYMENT_STATUS_LABELS[status]}”.`
-            : "No orders have been submitted yet."}
+            ? `No orders with status “${PAYMENT_STATUS_LABELS[status]}” on this day.`
+            : "No orders on this day."}
         </p>
       ) : (
         <ul className="flex flex-col gap-4">

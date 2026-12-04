@@ -6,6 +6,7 @@ import {
   describeRejection,
   getAllowedReviewActions,
   isPaymentStatus,
+  rejectionReasonsFor,
   RECEIPT_MAX_BYTES,
   RECEIPT_TOO_LARGE_MESSAGE,
   RECEIPT_WRONG_TYPE_MESSAGE,
@@ -65,11 +66,35 @@ describe("payment status", () => {
     expect(isPaymentStatus(null)).toBe(false);
   });
 
-  test("staff can verify or reject only receipts that need review, and undo decisions", () => {
-    expect(getAllowedReviewActions("awaiting_receipt")).toEqual([]);
+  test("staff verify only receipts that need review, can reject unpaid orders, and undo decisions", () => {
+    expect(getAllowedReviewActions("awaiting_receipt")).toEqual(["reject"]);
     expect(getAllowedReviewActions("pending_review")).toEqual(["verify", "reject"]);
     expect(getAllowedReviewActions("verified")).toEqual(["undo"]);
     expect(getAllowedReviewActions("rejected")).toEqual(["undo"]);
+  });
+});
+
+describe("rejectionReasonsFor", () => {
+  test("orders with a receipt get receipt reasons; unpaid orders get no-receipt reasons", () => {
+    expect(rejectionReasonsFor("pending_review")).toEqual([
+      "wrong_amount",
+      "payment_not_received",
+      "unclear_receipt",
+      "other",
+    ]);
+    expect(rejectionReasonsFor("awaiting_receipt")).toEqual([
+      "not_paid_in_time",
+      "delivery_time_passed",
+      "customer_cancelled",
+      "other",
+    ]);
+  });
+
+  test("the new reasons are accepted by the review request check", () => {
+    expect(checkReviewRequest({ action: "reject", reason: "customer_cancelled" })).toEqual({
+      ok: true,
+      request: { action: "reject", reason: "customer_cancelled", note: null },
+    });
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getStaffOrders, parseOrderId } from "@/lib/staff-orders";
+import { getStaffOrders, ordersFingerprint, parseOrderId, type StaffOrder } from "@/lib/staff-orders";
 
 describe("parseOrderId", () => {
   test("accepts positive whole numbers only", () => {
@@ -12,12 +12,18 @@ describe("parseOrderId", () => {
   });
 });
 
-describe("getStaffOrders status filter", () => {
+describe("getStaffOrders filters", () => {
+  // A fake query builder that records every filter call.
   function staffClient() {
     const result = { data: [], error: null };
-    const eq = vi.fn().mockResolvedValue(result);
-    const order = vi.fn().mockReturnValue({ eq, then: (resolve: (value: typeof result) => void) => resolve(result) });
-    const select = vi.fn().mockReturnValue({ order });
+    const query = {
+      eq: vi.fn(() => query),
+      gte: vi.fn(() => query),
+      lt: vi.fn(() => query),
+      order: vi.fn(() => query),
+      then: (resolve: (value: typeof result) => void) => resolve(result),
+    };
+    const select = vi.fn().mockReturnValue(query);
     const client = {
       auth: {
         getUser: vi.fn().mockResolvedValue({
@@ -27,20 +33,50 @@ describe("getStaffOrders status filter", () => {
       },
       from: vi.fn().mockReturnValue({ select }),
     } as unknown as SupabaseClient;
-    return { client, eq, select };
+    return { client, query, select };
   }
 
   test("filters by payment status when one is given", async () => {
-    const { client, eq, select } = staffClient();
-    await expect(getStaffOrders(client, "pending_review")).resolves.toEqual([]);
-    expect(eq).toHaveBeenCalledWith("payment_status", "pending_review");
+    const { client, query, select } = staffClient();
+    await expect(getStaffOrders(client, { status: "pending_review" })).resolves.toEqual([]);
+    expect(query.eq).toHaveBeenCalledWith("payment_status", "pending_review");
     expect(select.mock.calls[0][0]).toContain("payment_status");
   });
 
-  test("returns every order without a filter", async () => {
-    const { client, eq } = staffClient();
+  test("returns every order, newest first, without filters", async () => {
+    const { client, query } = staffClient();
     await expect(getStaffOrders(client)).resolves.toEqual([]);
-    expect(eq).not.toHaveBeenCalled();
+    expect(query.order).toHaveBeenCalledWith("created_at", { ascending: false });
+    expect(query.eq).not.toHaveBeenCalled();
+    expect(query.gte).not.toHaveBeenCalled();
+  });
+
+  test("limits the queue to one Malaysian day and keeps the status filter", async () => {
+    const { client, query } = staffClient();
+    await getStaffOrders(client, { date: "2026-12-05", status: "verified" });
+    // 5 Dec in Malaysia runs from 4 Dec 16:00 UTC to 5 Dec 16:00 UTC.
+    expect(query.gte).toHaveBeenCalledWith("created_at", "2026-12-04T16:00:00.000Z");
+    expect(query.lt).toHaveBeenCalledWith("created_at", "2026-12-05T16:00:00.000Z");
+    expect(query.eq).toHaveBeenCalledWith("payment_status", "verified");
+    expect(query.order).toHaveBeenCalledWith("created_at", { ascending: false });
+  });
+});
+
+describe("ordersFingerprint", () => {
+  const order = (id: number, payment_status: StaffOrder["payment_status"], customer_messaged_at: string | null = null) =>
+    ({ id, payment_status, reviewed_at: null, customer_messaged_at }) as StaffOrder;
+
+  test("changes when an order arrives or changes state, not otherwise", () => {
+    const before = ordersFingerprint([order(1, "pending_review")]);
+    expect(ordersFingerprint([order(1, "pending_review")])).toBe(before);
+    expect(ordersFingerprint([order(2, "awaiting_receipt"), order(1, "pending_review")])).not.toBe(before);
+    expect(ordersFingerprint([order(1, "verified")])).not.toBe(before);
+    expect(ordersFingerprint([order(1, "pending_review", "2026-12-05T01:00:00Z")])).not.toBe(before);
+  });
+
+  test("contains no customer details", () => {
+    const withCustomer = { ...order(1, "verified"), customer_full_name: "Test Name", phone_number: "+60120000000" };
+    expect(ordersFingerprint([withCustomer])).not.toMatch(/Test Name|6012/);
   });
 });
 
