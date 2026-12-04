@@ -422,3 +422,58 @@ customer/staff layouts or changing business logic.
 - Checkout submission flow against configured Supabase data.
 
 ---
+
+## 2026-12-05: US05 Payment receipts and payment review (feature/us05-payment-receipts)
+
+**Agent:** Claude Code (Claude Opus 5.5)
+**Team member:** Pravein (Developer 1)
+
+### Task
+Let customers upload a payment receipt and bank payment reference after ordering, and let staff
+verify or reject payments, ready for the Sprint 2 presentation on Thu 10 Dec.
+
+### Prompt / approach
+1. Asked the agent to read us05.md and explain everything before coding. The story had **no
+   acceptance criteria**, so the agent proposed a design and asked questions first.
+2. Over several rounds we decided: guests only (no accounts), a shorter random reference with a Copy
+   button, a required payment reference ID (so images can be deleted later), four rejection reasons,
+   a WhatsApp message button for rejections, undo for staff, and restoring the payment step after a
+   reload. We wrote our own acceptance criteria into us05.md.
+3. The agent worked in small commits: migration, helpers with tests, customer screens, staff screens,
+   docs.
+
+### What the agent produced
+- `0005_payment_review.sql`: short `KP-XXXX-XXXX-XXXX` references, payment status and review
+  columns, a private receipt bucket with storage rules, and guest/staff database functions
+- Customer: `/payment` page (reference + Copy, amount, receipt + payment reference upload, photo
+  shrinking, error/retry), restore after reload, "Save order details" picture, home page reminder
+- Staff: status badges and filter, 5-minute private receipt links, Verify / Reject with reasons /
+  Undo, WhatsApp button with a prefilled English message
+- 31 new tests (203 in total, all passing); lint and build pass
+
+### What was corrected along the way
+- **Customer accounts vs guests:** we worried a lost reference makes the app useless. We compared
+  accounts, SMS codes and phone-only lookup (unsafe) and kept guests, adding Copy, save-on-phone and
+  a summary picture. Recovery with phone + bank reference was proposed for US07.
+- **"Save" timing:** we first wanted saving after the upload. The agent pointed out customers leave
+  for their bank app first, so the reference is now saved automatically at order time, and the
+  picture is offered after upload.
+- **"Send to my WhatsApp"** was proposed and then dropped: we thought customers would not use it.
+- **Storage limits:** the free plan (about 1 GB) could fill in weeks, so photos are shrunk before
+  upload and the payment reference ID is stored as text.
+- The agent's own test had a rounding mistake (925 vs 924 px), which the test run caught.
+- *Team review:* add anything the reviewer changes here.
+
+### What we learned
+- A story without acceptance criteria needs them written first, otherwise "done" means nothing.
+- Think about the real customer journey (switching to the bank app, phones reloading tabs), not
+  just the happy path.
+- Security rules belong in the database. The UI hides buttons, but the database is what stops a
+  non-staff user from changing a payment.
+
+### Still uncertain / follow-ups
+- **Not yet tested against a real database:** the Supabase project was paused. Migration 0005 and
+  the storage upload must be tested end to end (steps in `docs/supabase-setup.md`).
+- Real DuitNow QR / bank details are still needed from the owner.
+- The owner should decide how long to keep receipt images.
+- US07: status page by reference, re-upload after rejection, lost-reference recovery.

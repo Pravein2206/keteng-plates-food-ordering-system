@@ -88,9 +88,42 @@ account's **app metadata** using a trusted admin environment; never put the role
 metadata, add a staff signup form, or expose a service-role key in the app. A normal customer
 account must not be assigned the staff role.
 
-The customer order form submits without a payment status. Payment remains manual and is not
-confirmed or marked paid by this feature. Orders use database menu prices and the configured RM2
+The customer order form itself does not take payment. Payment is checked manually by staff (see
+US05 below). Orders use database menu prices and the configured RM2
 delivery fee. Configure and verify the Supabase project before accepting real customer orders.
+
+### US05 payment receipts and payment review
+
+After review, run `supabase/migrations/0005_payment_review.sql` in the SQL Editor, after 0004.
+Run it **once**: it creates functions and policies, so a second run stops with "already exists".
+
+What it does:
+
+- **Shorter order references.** New orders get `KP-XXXX-XXXX-XXXX` (12 random characters, no
+  `0/O` or `1/I`). Existing orders keep their old long references.
+- **Payment status** on every order: `awaiting_receipt` → `pending_review` → `verified` or
+  `rejected` (staff can undo back to `pending_review`). Existing orders start as `awaiting_receipt`.
+- **Private `payment-receipts` storage bucket** (JPG/PNG/PDF, max 5 MB). Guests can only upload
+  into the folder of an order that is still awaiting its receipt (max 5 files per order). Only
+  staff can view receipts, through links that expire after 5 minutes.
+- **`attach_payment_receipt`** (guests) and **`review_payment`** (staff only) database functions.
+  Staff have no direct UPDATE rights on orders; every status change goes through these checks.
+
+After running it, check in the dashboard:
+
+1. **Storage** shows a `payment-receipts` bucket marked **Private**.
+2. **Database > Functions** lists `generate_order_reference`, `can_upload_payment_receipt`,
+   `attach_payment_receipt` and `review_payment`.
+
+Then test end to end with **fake data only** (a made-up name and a screenshot of any page as the
+"receipt"):
+
+1. Place an order. The reference looks like `KP-7HQ4-K9MX-2RTD` and you land on `/payment`.
+2. Reload the page: you return to the upload step.
+3. Upload the screenshot with a made-up payment reference. You see "Receipt received".
+4. Sign in as staff: the order shows **Needs review**. Open **View receipt**.
+5. Reject with "Wrong amount", check the **WhatsApp** button opens a chat with the message, then
+   **Undo** and **Verify**.
 
 ## Good to know
 
