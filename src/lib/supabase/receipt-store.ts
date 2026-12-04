@@ -23,20 +23,20 @@ export async function uploadPaymentReceipt(
   client: SupabaseClient,
   input: {
     orderReference: string;
-    file: Blob;
-    contentType: string;
-    extension: string;
     paymentReference: string;
-    // Set when a previous try uploaded the file but could not attach it.
-    existingPath?: string | null;
+    // A new file to upload, or the path of a file a previous try already uploaded.
+    receipt: { file: Blob; contentType: string; extension: string } | { existingPath: string };
   },
 ): Promise<"attached" | "already_received"> {
-  let path = input.existingPath ?? null;
+  let path: string;
 
-  if (!path) {
-    const newPath = `${input.orderReference}/${crypto.randomUUID()}.${input.extension}`;
-    const { error } = await client.storage.from(RECEIPT_BUCKET).upload(newPath, input.file, {
-      contentType: input.contentType,
+  if ("existingPath" in input.receipt) {
+    path = input.receipt.existingPath;
+  } else {
+    const { file, contentType, extension } = input.receipt;
+    const newPath = `${input.orderReference}/${crypto.randomUUID()}.${extension}`;
+    const { error } = await client.storage.from(RECEIPT_BUCKET).upload(newPath, file, {
+      contentType,
       upsert: false,
     });
     if (error) throw new ReceiptUploadError(GENERIC_ERROR);

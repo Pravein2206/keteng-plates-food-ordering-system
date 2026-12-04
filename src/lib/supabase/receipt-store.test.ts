@@ -11,10 +11,8 @@ function fakeClient(options: { uploadError?: boolean; rpcError?: string } = {}) 
 
 const input = {
   orderReference: "KP-TEST-2345-ABCD",
-  file: new Blob(["x"], { type: "image/png" }),
-  contentType: "image/png",
-  extension: "png",
   paymentReference: "BANK1234",
+  receipt: { file: new Blob(["x"], { type: "image/png" }), contentType: "image/png", extension: "png" },
 };
 
 describe("uploadPaymentReceipt", () => {
@@ -43,11 +41,11 @@ describe("uploadPaymentReceipt", () => {
     const first = fakeClient({ rpcError: "network" });
     const error = await uploadPaymentReceipt(first.client, input).catch((caught) => caught);
     expect(error).toBeInstanceOf(ReceiptUploadError);
-    const savedPath = (error as ReceiptUploadError).uploadedPath;
+    const savedPath = (error as ReceiptUploadError).uploadedPath!;
     expect(savedPath).toMatch(/^KP-TEST-2345-ABCD\//);
 
     const retry = fakeClient();
-    await uploadPaymentReceipt(retry.client, { ...input, existingPath: savedPath });
+    await uploadPaymentReceipt(retry.client, { ...input, receipt: { existingPath: savedPath } });
     expect(retry.upload).not.toHaveBeenCalled();
     expect(retry.rpc.mock.calls[0][1].p_receipt_path).toBe(savedPath);
   });
