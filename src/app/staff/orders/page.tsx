@@ -1,34 +1,33 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PaymentReviewPanel } from "@/components/PaymentReviewPanel";
 import { StaffLogoutButton } from "@/components/StaffLogoutButton";
 import { formatRinggit } from "@/lib/money";
+import { isPaymentStatus, PAYMENT_STATUS_LABELS, PAYMENT_STATUSES, type PaymentStatus } from "@/lib/payment-receipt";
 import { getStaffOrders } from "@/lib/staff-orders";
 import { createClient } from "@/lib/supabase/server";
 
 export const instant = false;
 
-type OrderItem = {
-  item_code: string;
-  item_name: string;
-  unit_price_sen: number;
-  quantity: number;
-  line_total_sen: number;
+// Light card colours so staff can scan the queue by payment status at a glance.
+const cardColours: Record<PaymentStatus, string> = {
+  awaiting_receipt: "border-[#cfe0ef] bg-[#f1f7fc]",
+  pending_review: "border-[#f1e2a8] bg-[#fffbeb]",
+  verified: "border-[#c6e2cf] bg-[#f0f8f2]",
+  rejected: "border-[#f0cfc8] bg-[#fdf2f0]",
 };
 
-type StaffOrder = {
-  id: number;
-  reference: string;
-  customer_full_name: string;
-  phone_number: string;
-  delivery_address: string;
-  delivery_batch_label: string;
-  total_sen: number;
-  created_at: string;
-  order_items: OrderItem[];
-};
+const filters:{ label: string; status?: PaymentStatus }[] = [
+  { label: "All" },
+  ...PAYMENT_STATUSES.map((status) => ({ label: PAYMENT_STATUS_LABELS[status], status })),
+];
 
-export default async function StaffOrdersPage() {
+export default async function StaffOrdersPage({ searchParams }: PageProps<"/staff/orders">) {
+  const requestedStatus = (await searchParams).status;
+  const status = isPaymentStatus(requestedStatus) ? requestedStatus : undefined;
+
   const client = await createClient();
-  const orders = await getStaffOrders(client);
+  const orders = await getStaffOrders(client, status);
   if (orders === null) redirect("/staff/login");
 
   return (
@@ -44,16 +43,41 @@ export default async function StaffOrdersPage() {
         <StaffLogoutButton />
       </header>
 
+      <nav aria-label="Filter by payment status" className="-mx-4 mb-6 overflow-x-auto px-4">
+        <ul className="flex gap-2">
+          {filters.map((filter) => {
+            const isActive = filter.status === status;
+            return (
+              <li key={filter.label} className="shrink-0">
+                <Link
+                  href={filter.status ? `/staff/orders?status=${filter.status}` : "/staff/orders"}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${
+                    isActive
+                      ? "border-[#1d5b45] bg-[#1d5b45] text-white"
+                      : "border-[#d8d0c3] bg-white text-[#496257] hover:bg-[#f3efe7]"
+                  }`}
+                >
+                  {filter.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
       {orders.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-[#d8d0c3] bg-white px-4 py-10 text-center text-[#627269]">
-          No orders have been submitted yet.
+          {status
+            ? `No orders with status “${PAYMENT_STATUS_LABELS[status]}”.`
+            : "No orders have been submitted yet."}
         </p>
       ) : (
         <ul className="flex flex-col gap-4">
-          {(orders as StaffOrder[]).map((order) => (
+          {orders.map((order) => (
             <li
               key={order.id}
-              className="rounded-3xl border border-[#e6dfd3] bg-white p-5 shadow-[0_10px_30px_rgba(20,63,49,0.07)] sm:p-6"
+              className={`rounded-3xl border p-5 shadow-[0_10px_30px_rgba(20,63,49,0.07)] sm:p-6 ${cardColours[order.payment_status]}`}
             >
               <article aria-labelledby={`order-${order.id}`}>
                 <header className="flex flex-wrap items-start justify-between gap-2">
@@ -61,7 +85,7 @@ export default async function StaffOrdersPage() {
                     <h2 id={`order-${order.id}`} className="text-lg font-semibold">
                       {order.reference}
                     </h2>
-                    <p className="text-sm text-[#819087]">
+                    <p className="text-sm text-[#627269]">
                       {new Date(order.created_at).toLocaleString("en-MY", {
                         timeZone: "Asia/Kuala_Lumpur",
                       })}
@@ -70,24 +94,24 @@ export default async function StaffOrdersPage() {
                   <p className="font-bold tabular-nums text-[#1d5b45]">{formatRinggit(order.total_sen)}</p>
                 </header>
                 <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                  <div className="rounded-xl bg-[#f3efe7] p-3">
-                    <dt className="text-xs font-bold uppercase tracking-wider text-[#819087]">Customer</dt>
+                  <div className="rounded-xl bg-white/70 p-3">
+                    <dt className="text-xs font-bold uppercase tracking-wider text-[#627269]">Customer</dt>
                     <dd>{order.customer_full_name}</dd>
                   </div>
-                  <div className="rounded-xl bg-[#f3efe7] p-3">
-                    <dt className="text-xs font-bold uppercase tracking-wider text-[#819087]">Phone</dt>
+                  <div className="rounded-xl bg-white/70 p-3">
+                    <dt className="text-xs font-bold uppercase tracking-wider text-[#627269]">Phone</dt>
                     <dd>{order.phone_number}</dd>
                   </div>
-                  <div className="rounded-xl bg-[#f3efe7] p-3">
-                    <dt className="text-xs font-bold uppercase tracking-wider text-[#819087]">Delivery batch</dt>
+                  <div className="rounded-xl bg-white/70 p-3">
+                    <dt className="text-xs font-bold uppercase tracking-wider text-[#627269]">Delivery batch</dt>
                     <dd>{order.delivery_batch_label}</dd>
                   </div>
-                  <div className="rounded-xl bg-[#f3efe7] p-3">
-                    <dt className="text-xs font-bold uppercase tracking-wider text-[#819087]">Delivery address</dt>
+                  <div className="rounded-xl bg-white/70 p-3">
+                    <dt className="text-xs font-bold uppercase tracking-wider text-[#627269]">Delivery address</dt>
                     <dd className="break-words">{order.delivery_address}</dd>
                   </div>
                 </dl>
-                <ul className="mt-4 border-t border-[#e6dfd3] pt-3 text-sm">
+                <ul className="mt-4 border-t border-black/10 pt-3 text-sm">
                   {order.order_items.map((item) => (
                     <li
                       key={item.item_code}
@@ -102,6 +126,19 @@ export default async function StaffOrdersPage() {
                     </li>
                   ))}
                 </ul>
+                <PaymentReviewPanel
+                  order={{
+                    id: order.id,
+                    reference: order.reference,
+                    totalSen: order.total_sen,
+                    phoneNumber: order.phone_number,
+                    paymentStatus: order.payment_status,
+                    paymentReference: order.payment_reference,
+                    rejectionReason: order.rejection_reason,
+                    rejectionNote: order.rejection_note,
+                    customerMessagedAt: order.customer_messaged_at,
+                  }}
+                />
               </article>
             </li>
           ))}

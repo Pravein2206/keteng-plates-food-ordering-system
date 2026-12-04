@@ -3,6 +3,7 @@ import { UiIcon } from "@/components/UiIcon";
 import { CartBar } from "@/components/CartBar";
 import { MenuList } from "@/components/MenuList";
 import { MenuSkeleton } from "@/components/MenuSkeleton";
+import { SavedOrderNotice } from "@/components/SavedOrderNotice";
 import { allMenuItems, getMenu } from "@/lib/menu";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,6 +24,7 @@ export default function Home() {
   return (
     <main className="flex-1 pb-32">
       <section className="mx-auto w-full max-w-6xl px-4 pb-12 pt-5 sm:px-6 sm:pt-8 lg:px-8 lg:pb-20">
+        <SavedOrderNotice />
         <div className="mb-6 flex justify-end">
           <span className="rounded-full bg-[#fff0e5] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#a94816]">
             Delivery only

@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { getBrowserStorage } from "@/lib/cart-storage";
+import { saveOrder, type SavedOrder } from "@/lib/pending-order";
 import {
   getDeliveryBatchAvailability,
   type DeliveryBatchAvailability,
@@ -19,6 +22,7 @@ import { isIdempotencyKey } from "@/lib/order-submission";
 import type { MenuItem } from "@/types/menu";
 import type { CheckoutData } from "@/types/checkout";
 import { useCart } from "./CartProvider";
+import { PaymentStep } from "./PaymentStep";
 
 const checkoutProblemMessages: Record<Exclude<CheckoutProblem, "empty">, string> = {
   sold_out: "Some items have sold out. Please remove them from your cart.",
@@ -59,6 +63,7 @@ export function CheckoutView({
   deliveryBatches: readonly DeliveryBatchConfig[];
   initialNow: string;
 }) {
+  const router = useRouter();
   const { lines, remove } = useCart();
   const cartLines = buildCartLines(lines, menuItems);
   const cartProblems = getCheckoutProblems(cartLines);
@@ -80,9 +85,9 @@ export function CheckoutView({
   const [submissionError, setSubmissionError] = useState("");
   const [isIdempotencyConflict, setIsIdempotencyConflict] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [confirmation, setConfirmation] = useState<{ reference: string; totalSen: number } | null>(
-    null,
-  );
+  // Only used when this phone cannot save the order: the payment step then stays here.
+  const [unsavedOrder, setUnsavedOrder] = useState<SavedOrder | null>(null);
+  const [isOpeningPayment, setIsOpeningPayment] = useState(false);
   const [now, setNow] = useState(() => new Date(initialNow));
 
   useEffect(() => {
@@ -171,8 +176,27 @@ export function CheckoutView({
         return;
       }
 
-      setConfirmation({ reference: result.reference, totalSen: result.totalSen });
+      const placedOrder: SavedOrder = {
+        reference: result.reference,
+        totalSen: result.totalSen,
+        batchLabel: checkoutData.delivery.deliveryBatchLabel,
+        items: cartLines.map(({ item, quantity, lineTotalSen }) => ({
+          name: item.name,
+          quantity,
+          lineTotalSen,
+        })),
+        placedAt: new Date().getTime(),
+        paymentStatus: "awaiting_receipt",
+        paymentReference: null,
+      };
       window.sessionStorage.removeItem(idempotencyStorageKey);
+      // Save the order on this phone first, so /payment survives a reload.
+      if (saveOrder(getBrowserStorage(), placedOrder)) {
+        setIsOpeningPayment(true);
+        router.replace("/payment");
+      } else {
+        setUnsavedOrder(placedOrder);
+      }
       lines.forEach(({ itemId }) => remove(itemId));
     } catch {
       setSubmissionError(
@@ -183,29 +207,16 @@ export function CheckoutView({
     }
   };
 
-  if (confirmation) {
+  if (unsavedOrder) {
+    return <PaymentStep order={unsavedOrder} savedOnPhone={false} />;
+  }
+
+  if (isOpeningPayment) {
     return (
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10">
-        <section
-          role="status"
-          className="rounded-3xl border border-[#b9d8c3] bg-[#edf5ef] p-6 text-[#143f31] shadow-[0_20px_60px_rgba(20,63,49,0.08)]"
-        >
-          <h1 className="text-2xl font-semibold">Order submitted</h1>
-          <p className="mt-2">Your order was saved successfully.</p>
-          <dl className="mt-4 flex flex-col gap-2">
-            <div className="flex justify-between gap-4">
-              <dt>Order reference</dt>
-              <dd className="font-semibold">{confirmation.reference}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt>Total</dt>
-              <dd className="font-semibold tabular-nums">{formatRinggit(confirmation.totalSen)}</dd>
-            </div>
-          </dl>
-        </section>
-        <Link href="/" className="mt-5 inline-block font-semibold text-[#1d5b45] underline underline-offset-4">
-          Back to menu
-        </Link>
+        <p role="status" className="text-[#627269]">
+          Order placed. Opening payment…
+        </p>
       </main>
     );
   }

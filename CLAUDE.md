@@ -52,17 +52,27 @@ cleverness.
 
 ## Current Scope
 
-**Sprint 1 (9-20 Nov 2026): US01-US04**
+**Sprint 2 (ends with the presentation on Thu 10 Dec 2026): US05, US06 [confirm]**
 
 | Story | What |
 | --- | --- |
-| US01 | Menu with prices and "Sold out" labels, with an error and retry state |
-| US02 | Cart with quantities, total = sum(price x quantity) + RM2 delivery fee (applied once) |
-| US03 | Choose an open delivery batch and enter the delivery location |
-| US04 | Submit the order, get a reference, order appears in a restricted staff queue |
+| US05 | Receipt upload with payment reference ID; staff verify / reject (with reason) / undo; WhatsApp message for rejections |
+| US06 | Kitchen totals of paid/confirmed items by batch [confirm] |
 
-Sprint 1 is **delivery-only**. Later stories (US05-US11) come in later sprints. US12-US16 are out of
-scope unless the team says otherwise.
+**Sprint 1 (9-20 Nov 2026), done:** US01 menu, US02 cart, US03 delivery batch and location,
+US04 order submission and restricted staff queue.
+
+Still **delivery-only**. US07-US11 come in later sprints. US12-US16 are out of scope unless the team
+says otherwise.
+
+Decisions from US05 that later stories build on:
+
+- Customers stay **guests**. The order reference (`KP-XXXX-XXXX-XXXX`, random, unique) is the only
+  key a customer uses. US07 checks status by **reference only** and must not show name, phone or
+  address.
+- The latest order is saved on the customer's phone so `/payment` survives a reload.
+- Recovering a lost reference with phone number + bank payment reference is proposed for US07
+  **[confirm]**.
 
 ## Business Rules
 
@@ -76,6 +86,8 @@ scope unless the team says otherwise.
   review it manually (US05, Sprint 2). Automatic payment confirmation (US12) is deferred. It depends
   on a bank/provider API, fees and owner approval, and none of those are confirmed. Do not build
   payment integration unless the team approves it **[confirm]**.
+- **Receipt storage:** receipt images may be deleted later to save storage; the payment reference ID
+  is kept. How long to keep images is the owner's decision **[confirm]**.
 
 ## Tech Stack
 
