@@ -33,6 +33,19 @@ describe("reviewPayment", () => {
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_reason: null, p_note: null });
   });
 
+  test("records that the customer was messaged", async () => {
+    const { client, rpc } = rpcClient({ data: "2026-12-05T06:51:00Z" });
+    await expect(reviewPayment(client, 7, { action: "mark_messaged" })).resolves.toBe("rejected");
+    expect(rpc).toHaveBeenCalledWith("mark_customer_messaged", { p_order_id: 7 });
+  });
+
+  test("reports a conflict when marking messaged on an order that is no longer rejected", async () => {
+    const { client } = rpcClient({ error: { message: "Payment status changed" } });
+    await expect(reviewPayment(client, 7, { action: "mark_messaged" })).rejects.toBeInstanceOf(
+      PaymentReviewConflictError,
+    );
+  });
+
   test("reports a conflict when the status changed in the meantime", async () => {
     const { client } = rpcClient({ error: { message: "Payment status changed" } });
     await expect(reviewPayment(client, 7, { action: "verify" })).rejects.toBeInstanceOf(PaymentReviewConflictError);

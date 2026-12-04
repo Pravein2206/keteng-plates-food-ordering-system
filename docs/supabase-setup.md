@@ -122,8 +122,19 @@ Then test end to end with **fake data only** (a made-up name and a screenshot of
 2. Reload the page: you return to the upload step.
 3. Upload the screenshot with a made-up payment reference. You see "Receipt received".
 4. Sign in as staff: the order shows **Needs review**. Open **View receipt**.
-5. Reject with "Wrong amount", check the **WhatsApp** button opens a chat with the message, then
-   **Undo** and **Verify**.
+5. Reject with "Wrong amount" using **Reject and message customer**: WhatsApp opens with the
+   message, and the card shows "Customer messaged on WhatsApp" with the time. Then **Undo** and
+   **Verify**.
+
+### US05 follow-up: customer messaged time
+
+Run `supabase/migrations/0006_customer_messaged.sql` once, after 0005. **The staff queue shows an
+error until it is run**, because the page reads the new column.
+
+It adds `orders.customer_messaged_at` (when staff opened WhatsApp for a rejected payment), a
+staff-only `mark_customer_messaged` function, and updates `review_payment` so that Verify, a new
+Reject and Undo all clear that time. The app only knows WhatsApp was opened, not whether staff
+pressed send.
 
 ## Good to know
 

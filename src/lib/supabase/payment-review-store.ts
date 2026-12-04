@@ -22,23 +22,31 @@ export class PaymentReviewError extends Error {
   }
 }
 
+function throwReviewError(error: { message: string }): never {
+  if (error.message === "Payment status changed" || error.message === "Order not found") {
+    throw new PaymentReviewConflictError();
+  }
+  throw new PaymentReviewError();
+}
+
 export async function reviewPayment(
   client: SupabaseClient,
   orderId: number,
   request: ReviewRequest,
 ): Promise<PaymentStatus> {
+  if (request.action === "mark_messaged") {
+    const { error } = await client.rpc("mark_customer_messaged", { p_order_id: orderId });
+    if (error) throwReviewError(error);
+    return "rejected";
+  }
+
   const { data, error } = await client.rpc("review_payment", {
     p_order_id: orderId,
     p_action: request.action,
     p_reason: request.action === "reject" ? request.reason : null,
     p_note: request.action === "reject" ? request.note : null,
   });
-  if (error) {
-    if (error.message === "Payment status changed" || error.message === "Order not found") {
-      throw new PaymentReviewConflictError();
-    }
-    throw new PaymentReviewError();
-  }
+  if (error) throwReviewError(error);
   if (!isPaymentStatus(data)) throw new PaymentReviewError();
   return data;
 }

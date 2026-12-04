@@ -110,7 +110,9 @@ export function getAllowedReviewActions(status: PaymentStatus): ReviewAction[] {
 export type ReviewRequest =
   | { action: "verify" }
   | { action: "undo" }
-  | { action: "reject"; reason: RejectionReason; note: string | null };
+  | { action: "reject"; reason: RejectionReason; note: string | null }
+  // Staff opened WhatsApp to tell the customer about a rejected payment.
+  | { action: "mark_messaged" };
 
 export type ReviewRequestCheck = { ok: true; request: ReviewRequest } | { ok: false; error: string };
 
@@ -120,7 +122,9 @@ export function checkReviewRequest(body: unknown): ReviewRequestCheck {
     return { ok: false, error: "Invalid review request." };
   }
   const { action } = body;
-  if (action === "verify" || action === "undo") return { ok: true, request: { action } };
+  if (action === "verify" || action === "undo" || action === "mark_messaged") {
+    return { ok: true, request: { action } };
+  }
   if (action !== "reject") return { ok: false, error: "Invalid review request." };
 
   const reason = "reason" in body ? body.reason : undefined;

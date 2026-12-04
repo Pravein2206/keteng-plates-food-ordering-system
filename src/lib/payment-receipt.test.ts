@@ -74,6 +74,13 @@ describe("payment status", () => {
 });
 
 describe("checkReviewRequest", () => {
+  test("accepts marking the customer as messaged", () => {
+    expect(checkReviewRequest({ action: "mark_messaged" })).toEqual({
+      ok: true,
+      request: { action: "mark_messaged" },
+    });
+  });
+
   test("accepts verify and undo", () => {
     expect(checkReviewRequest({ action: "verify" })).toEqual({ ok: true, request: { action: "verify" } });
     expect(checkReviewRequest({ action: "undo" })).toEqual({ ok: true, request: { action: "undo" } });

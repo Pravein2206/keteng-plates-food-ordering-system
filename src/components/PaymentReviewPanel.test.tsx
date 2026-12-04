@@ -14,17 +14,30 @@ const base: PaymentReviewOrder = {
   paymentReference: "BANK1234",
   rejectionReason: null,
   rejectionNote: null,
+  customerMessagedAt: null,
 };
 
 let fetchMock: ReturnType<typeof vi.fn>;
+let openMock: ReturnType<typeof vi.fn>;
+let fakeTab: { close: ReturnType<typeof vi.fn>; opener: unknown; location: { href: string } };
+
 beforeEach(() => {
   refresh.mockClear();
   fetchMock = vi.fn().mockResolvedValue(Response.json({ paymentStatus: "verified" }));
   vi.stubGlobal("fetch", fetchMock);
+  fakeTab = { close: vi.fn(), opener: window, location: { href: "" } };
+  openMock = vi.fn().mockReturnValue(fakeTab);
+  vi.stubGlobal("open", openMock);
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const sentBody = () => JSON.parse(fetchMock.mock.calls[0][1].body);
+const sentBodies = () => fetchMock.mock.calls.map((call) => JSON.parse(call[1].body));
+
+async function click(name: string | RegExp) {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name }));
+  });
+}
 
 describe("PaymentReviewPanel", () => {
   test("an order without a receipt has no review buttons", () => {
@@ -41,67 +54,109 @@ describe("PaymentReviewPanel", () => {
       "/api/staff/orders/7/receipt",
     );
     expect(screen.getByText("BANK1234")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeDefined();
   });
 
   test("Verify sends the verify action and refreshes the queue", async () => {
     render(<PaymentReviewPanel order={base} />);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Verify payment" }));
-    });
+    await click("Verify payment");
     expect(fetchMock.mock.calls[0][0]).toBe("/api/staff/orders/7/payment-review");
-    expect(sentBody()).toEqual({ action: "verify" });
+    expect(sentBodies()).toEqual([{ action: "verify" }]);
     expect(refresh).toHaveBeenCalled();
   });
 
   test("Reject needs a reason, and Other needs typed text", async () => {
     render(<PaymentReviewPanel order={base} />);
-    fireEvent.click(screen.getByRole("button", { name: "Reject…" }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Reject payment" }));
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    await click("Reject and message customer");
     expect(screen.getByRole("alert").textContent).toMatch(/Choose a reason/);
 
     fireEvent.click(screen.getByRole("radio", { name: "Other" }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Reject payment" }));
-    });
+    await click("Reject and message customer");
     expect(screen.getByRole("alert").textContent).toMatch(/Type the reason/);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
   });
 
-  test("Reject sends the chosen reason and optional note", async () => {
+  test("Reject and message customer saves the rejection, then opens WhatsApp and records it", async () => {
     render(<PaymentReviewPanel order={base} />);
-    fireEvent.click(screen.getByRole("button", { name: "Reject…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
     fireEvent.click(screen.getByRole("radio", { name: "Wrong amount" }));
     fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value: " paid RM20 " } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Reject payment" }));
-    });
-    expect(sentBody()).toEqual({ action: "reject", reason: "wrong_amount", note: "paid RM20" });
+    await click("Reject and message customer");
+
+    expect(sentBodies()).toEqual([
+      { action: "reject", reason: "wrong_amount", note: "paid RM20" },
+      { action: "mark_messaged" },
+    ]);
+    const link = new URL(fakeTab.location.href);
+    expect(link.origin + link.pathname).toBe("https://wa.me/60123456789");
+    expect(link.searchParams.get("text")).toContain("KP-TEST-2345-ABCD (RM25.00)");
+    expect(link.searchParams.get("text")).toContain("Wrong amount");
+    expect(link.searchParams.get("text")).not.toContain("paid RM20");
+    expect(fakeTab.opener).toBeNull();
+    expect(refresh).toHaveBeenCalled();
   });
 
-  test("a rejected order offers WhatsApp with the reason, and Undo", async () => {
+  test("closes the WhatsApp tab and does not record a message when the rejection fails", async () => {
+    fetchMock.mockResolvedValue(Response.json({ error: "Could not save the payment review." }, { status: 503 }));
+    render(<PaymentReviewPanel order={base} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Payment not received" }));
+    await click("Reject and message customer");
+
+    expect(fakeTab.close).toHaveBeenCalled();
+    expect(fakeTab.location.href).toBe("");
+    expect(sentBodies()).toEqual([{ action: "reject", reason: "payment_not_received", note: null }]);
+    expect(screen.getByRole("alert").textContent).toBe("Could not save the payment review.");
+  });
+
+  test("a rejected order not yet messaged shows the green WhatsApp button", async () => {
     render(
       <PaymentReviewPanel order={{ ...base, paymentStatus: "rejected", rejectionReason: "payment_not_received" }} />,
     );
-    const link = new URL(
-      screen.getByRole("link", { name: "Message customer on WhatsApp" }).getAttribute("href")!,
-    );
-    expect(link.pathname).toBe("/60123456789");
-    expect(link.searchParams.get("text")).toContain("KP-TEST-2345-ABCD (RM25.00)");
-    expect(link.searchParams.get("text")).toContain("Payment not received");
+    expect(screen.getByText("Customer not messaged yet.")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Verify payment" })).toBeNull();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
-    });
-    expect(sentBody()).toEqual({ action: "undo" });
+    await click("Message customer on WhatsApp");
+    const [link, target] = openMock.mock.calls[0];
+    expect(target).toBe("_blank");
+    expect(new URL(link).searchParams.get("text")).toContain("Payment not received");
+    expect(sentBodies()).toEqual([{ action: "mark_messaged" }]);
+  });
+
+  test("a messaged rejection shows when, with a plain Message again button and Undo", async () => {
+    render(
+      <PaymentReviewPanel
+        order={{
+          ...base,
+          paymentStatus: "rejected",
+          rejectionReason: "wrong_amount",
+          customerMessagedAt: "2026-12-05T06:51:00.000Z",
+        }}
+      />,
+    );
+    expect(screen.getByText(/✓ Customer messaged on WhatsApp · .*2:51/)).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Message customer on WhatsApp" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Message again" })).toBeDefined();
+
+    await click(/Undo/);
+    expect(sentBodies()).toEqual([{ action: "undo" }]);
   });
 
   test("a verified order can be undone but has no WhatsApp button", () => {
     render(<PaymentReviewPanel order={{ ...base, paymentStatus: "verified" }} />);
     expect(screen.getByRole("button", { name: /Undo/ })).toBeDefined();
-    expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /WhatsApp|Message again/ })).toBeNull();
+  });
+
+  test("without a usable phone number, rejecting does not open WhatsApp", async () => {
+    render(<PaymentReviewPanel order={{ ...base, phoneNumber: "unknown" }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Wrong amount" }));
+    await click("Reject payment");
+    expect(openMock).not.toHaveBeenCalled();
+    expect(sentBodies()).toEqual([{ action: "reject", reason: "wrong_amount", note: null }]);
   });
 
   test("shows the server error and refreshes when someone else changed the payment", async () => {
@@ -109,9 +164,7 @@ describe("PaymentReviewPanel", () => {
       Response.json({ error: "This payment was changed by someone else." }, { status: 409 }),
     );
     render(<PaymentReviewPanel order={base} />);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Verify payment" }));
-    });
+    await click("Verify payment");
     expect(screen.getByRole("alert").textContent).toBe("This payment was changed by someone else.");
     expect(refresh).toHaveBeenCalled();
   });

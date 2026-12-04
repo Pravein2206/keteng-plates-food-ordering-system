@@ -1,7 +1,7 @@
 "use client";
 
 // Payment review for one order in the staff queue (US05):
-// view receipt, Verify / Reject (with reason) / Undo, and WhatsApp for rejections.
+// view receipt, Verify / Reject (with reason, then message the customer) / Undo.
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
@@ -14,7 +14,7 @@ import {
   type RejectionReason,
   type ReviewRequest,
 } from "@/lib/payment-receipt";
-import { buildPaymentRejectedMessage, buildWhatsAppLink } from "@/lib/whatsapp";
+import { buildPaymentRejectedMessage, buildWhatsAppLink, toWhatsAppNumber } from "@/lib/whatsapp";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
 
 export type PaymentReviewOrder = {
@@ -26,9 +26,21 @@ export type PaymentReviewOrder = {
   paymentReference: string | null;
   rejectionReason: RejectionReason | null;
   rejectionNote: string | null;
+  customerMessagedAt: string | null;
 };
 
 const buttonBase = "min-h-11 rounded-xl px-4 text-sm font-bold disabled:cursor-wait disabled:opacity-60";
+const outlineButton = `${buttonBase} border border-[#d8d0c3] bg-white text-[#496257] hover:bg-[#f3efe7]`;
+
+function formatMessagedAt(value: string): string {
+  return new Date(value).toLocaleString("en-MY", {
+    timeZone: "Asia/Kuala_Lumpur",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
   const router = useRouter();
@@ -39,37 +51,50 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
   const [error, setError] = useState("");
 
   const actions = getAllowedReviewActions(order.paymentStatus);
-  const reasonId = `reject-reason-${order.id}`;
+  const reasonGroup = `reject-reason-${order.id}`;
   const noteId = `reject-note-${order.id}`;
 
-  const send = async (request: ReviewRequest) => {
-    setIsSaving(true);
-    setError("");
+  const whatsAppLinkFor = (rejectionReason: RejectionReason, rejectionNote: string | null) =>
+    buildWhatsAppLink(
+      order.phoneNumber,
+      buildPaymentRejectedMessage({
+        reference: order.reference,
+        totalSen: order.totalSen,
+        reason: describeRejection(rejectionReason, rejectionNote),
+      }),
+    );
+  const canMessage = toWhatsAppNumber(order.phoneNumber) !== null;
+
+  // Sends one review action. Returns true when it was saved.
+  const send = async (request: ReviewRequest): Promise<boolean> => {
     try {
       const response = await fetch(`/api/staff/orders/${order.id}/payment-review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
       });
-      if (!response.ok) {
-        const body: unknown = await response.json().catch(() => null);
-        setError(
-          typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
-            ? body.error
-            : "Could not save the payment review. Please try again.",
-        );
-        // Someone else changed it: show the latest status.
-        if (response.status === 409) router.refresh();
-        return;
-      }
-      setIsRejecting(false);
-      setReason("");
-      setNote("");
-      router.refresh();
+      if (response.ok) return true;
+      const body: unknown = await response.json().catch(() => null);
+      setError(
+        typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
+          ? body.error
+          : "Could not save the payment review. Please try again.",
+      );
+      return false;
     } catch {
       setError("Could not save the payment review. Check your connection and try again.");
+      return false;
+    }
+  };
+
+  const run = async (work: () => Promise<void>) => {
+    setIsSaving(true);
+    setError("");
+    try {
+      await work();
     } finally {
       setIsSaving(false);
+      router.refresh();
     }
   };
 
@@ -79,34 +104,53 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
       setError("Choose a reason for rejecting this payment.");
       return;
     }
-    if (reason === "other" && !note.trim()) {
+    const trimmedNote = note.trim() || null;
+    if (reason === "other" && !trimmedNote) {
       setError("Type the reason when choosing Other.");
       return;
     }
-    void send({ action: "reject", reason, note: note.trim() || null });
+
+    const link = whatsAppLinkFor(reason, trimmedNote);
+    // Open the tab now, while the click is still happening, or the browser blocks it.
+    // It only goes to WhatsApp once the rejection is saved.
+    const whatsAppTab = link ? window.open("", "_blank") : null;
+
+    void run(async () => {
+      const rejected = await send({ action: "reject", reason, note: trimmedNote });
+      if (!rejected) {
+        whatsAppTab?.close();
+        return;
+      }
+      setIsRejecting(false);
+      setReason("");
+      setNote("");
+      if (whatsAppTab && link) {
+        whatsAppTab.opener = null;
+        whatsAppTab.location.href = link;
+        await send({ action: "mark_messaged" });
+      }
+    });
   };
 
-  const whatsAppLink =
-    order.paymentStatus === "rejected" && order.rejectionReason
-      ? buildWhatsAppLink(
-          order.phoneNumber,
-          buildPaymentRejectedMessage({
-            reference: order.reference,
-            totalSen: order.totalSen,
-            reason: describeRejection(order.rejectionReason, order.rejectionNote),
-          }),
-        )
-      : null;
+  const handleMessageCustomer = () => {
+    if (!order.rejectionReason) return;
+    const link = whatsAppLinkFor(order.rejectionReason, order.rejectionNote);
+    if (!link) return;
+    window.open(link, "_blank", "noopener,noreferrer");
+    void run(async () => {
+      await send({ action: "mark_messaged" });
+    });
+  };
 
   return (
-    <section aria-label={`Payment for ${order.reference}`} className="mt-4 rounded-2xl border border-[#e6dfd3] p-4">
+    <section aria-label={`Payment for ${order.reference}`} className="mt-4 rounded-2xl border border-black/10 bg-white/70 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-[#819087]">Payment</h3>
+        <h3 className="text-sm font-bold uppercase tracking-wider text-[#627269]">Payment</h3>
         <PaymentStatusBadge status={order.paymentStatus} />
       </div>
 
       {order.paymentStatus === "awaiting_receipt" ? (
-        <p className="mt-2 text-sm text-[#627269]">The customer has not uploaded a receipt yet.</p>
+        <p className="mt-2 text-sm text-[#496257]">The customer has not uploaded a receipt yet.</p>
       ) : (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <a
@@ -125,10 +169,17 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
       )}
 
       {order.paymentStatus === "rejected" && order.rejectionReason ? (
-        <p className="mt-2 text-sm text-[#8b3f22]">
-          Rejected: {REJECTION_REASON_LABELS[order.rejectionReason]}
-          {order.rejectionNote ? ` · ${order.rejectionNote}` : ""}
-        </p>
+        <div className="mt-2 text-sm">
+          <p className="text-[#8b3f22]">
+            Rejected: {REJECTION_REASON_LABELS[order.rejectionReason]}
+            {order.rejectionNote ? ` · ${order.rejectionNote}` : ""}
+          </p>
+          <p className="mt-1 font-semibold text-[#143f31]">
+            {order.customerMessagedAt
+              ? `✓ Customer messaged on WhatsApp · ${formatMessagedAt(order.customerMessagedAt)}`
+              : "Customer not messaged yet."}
+          </p>
+        </div>
       ) : null}
 
       {actions.length > 0 && !isRejecting ? (
@@ -137,7 +188,7 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
             <button
               type="button"
               disabled={isSaving}
-              onClick={() => void send({ action: "verify" })}
+              onClick={() => void run(async () => void (await send({ action: "verify" })))}
               className={`${buttonBase} bg-[#1d5b45] text-white hover:bg-[#143f31]`}
             >
               Verify payment
@@ -151,27 +202,31 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
                 setIsRejecting(true);
                 setError("");
               }}
-              className={`${buttonBase} border border-[#a94816] text-[#a94816] hover:bg-[#fff0e5]`}
+              className={`${buttonBase} border border-[#a94816] bg-white text-[#a94816] hover:bg-[#fff0e5]`}
             >
-              Reject…
+              Reject
             </button>
           ) : null}
-          {whatsAppLink ? (
-            <a
-              href={whatsAppLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${buttonBase} inline-flex items-center bg-[#1f8f4e] text-white hover:bg-[#17703d]`}
+          {order.paymentStatus === "rejected" && order.rejectionReason && canMessage ? (
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={handleMessageCustomer}
+              className={
+                order.customerMessagedAt
+                  ? outlineButton
+                  : `${buttonBase} bg-[#1f8f4e] text-white hover:bg-[#17703d]`
+              }
             >
-              Message customer on WhatsApp
-            </a>
+              {order.customerMessagedAt ? "Message again" : "Message customer on WhatsApp"}
+            </button>
           ) : null}
           {actions.includes("undo") ? (
             <button
               type="button"
               disabled={isSaving}
-              onClick={() => void send({ action: "undo" })}
-              className={`${buttonBase} border border-[#d8d0c3] text-[#496257] hover:bg-[#f3efe7]`}
+              onClick={() => void run(async () => void (await send({ action: "undo" })))}
+              className={outlineButton}
             >
               Undo (back to Needs review)
             </button>
@@ -182,18 +237,16 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
       {isRejecting ? (
         <form onSubmit={handleReject} noValidate className="mt-3 flex flex-col gap-3">
           <fieldset>
-            <legend className="text-sm font-semibold">
-              Why are you rejecting this payment?
-            </legend>
+            <legend className="text-sm font-semibold">Why are you rejecting this payment?</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {REJECTION_REASONS.map((option) => (
                 <label
                   key={option}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#d8d0c3] px-3 text-sm"
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#d8d0c3] bg-white px-3 text-sm"
                 >
                   <input
                     type="radio"
-                    name={reasonId}
+                    name={reasonGroup}
                     value={option}
                     checked={reason === option}
                     onChange={() => {
@@ -227,7 +280,7 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={isSaving} className={`${buttonBase} bg-[#a94816] text-white hover:bg-[#8b3f22]`}>
-              {isSaving ? "Saving…" : "Reject payment"}
+              {isSaving ? "Saving…" : canMessage ? "Reject and message customer" : "Reject payment"}
             </button>
             <button
               type="button"
@@ -236,11 +289,16 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
                 setIsRejecting(false);
                 setError("");
               }}
-              className={`${buttonBase} border border-[#d8d0c3] text-[#496257] hover:bg-[#f3efe7]`}
+              className={outlineButton}
             >
               Cancel
             </button>
           </div>
+          {canMessage ? (
+            <p className="text-xs text-[#627269]">
+              WhatsApp opens with the message ready. Check it, then press send.
+            </p>
+          ) : null}
         </form>
       ) : null}
 

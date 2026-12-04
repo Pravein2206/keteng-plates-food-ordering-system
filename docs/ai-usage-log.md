@@ -462,6 +462,10 @@ verify or reject payments, ready for the Sprint 2 presentation on Thu 10 Dec.
 - **Storage limits:** the free plan (about 1 GB) could fill in weeks, so photos are shrunk before
   upload and the payment reference ID is stored as text.
 - The agent's own test had a rounding mistake (925 vs 924 px), which the test run caught.
+- **After our own staff test:** the bright green WhatsApp button still looked "to do" after we had
+  messaged the customer. We changed the flow to one "Reject and message customer" step, record the
+  time WhatsApp was opened (migration 0006) so all staff see it, and turn the button into a plain
+  "Message again". We also removed the "…" from "Reject" and added light status colours to cards.
 - *Team review:* add anything the reviewer changes here.
 
 ### What we learned

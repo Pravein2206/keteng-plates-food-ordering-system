@@ -36,6 +36,7 @@ export type StaffOrder = {
   reviewed_at: string | null;
   rejection_reason: RejectionReason | null;
   rejection_note: string | null;
+  customer_messaged_at: string | null;
   order_items: StaffOrderItem[];
 };
 
@@ -50,7 +51,7 @@ export async function getStaffOrders(
   let query = client
     .from("orders")
     .select(
-      "id, reference, customer_full_name, phone_number, delivery_address, delivery_batch_id, delivery_batch_label, total_sen, created_at, payment_status, payment_reference, receipt_uploaded_at, reviewed_at, rejection_reason, rejection_note, order_items (item_code, item_name, unit_price_sen, quantity, line_total_sen)",
+      "id, reference, customer_full_name, phone_number, delivery_address, delivery_batch_id, delivery_batch_label, total_sen, created_at, payment_status, payment_reference, receipt_uploaded_at, reviewed_at, rejection_reason, rejection_note, customer_messaged_at, order_items (item_code, item_name, unit_price_sen, quantity, line_total_sen)",
     )
     .order("created_at", { ascending: false });
   if (status) query = query.eq("payment_status", status);

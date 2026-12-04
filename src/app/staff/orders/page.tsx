@@ -9,7 +9,15 @@ import { createClient } from "@/lib/supabase/server";
 
 export const instant = false;
 
-const filters: { label: string; status?: PaymentStatus }[] = [
+// Light card colours so staff can scan the queue by payment status at a glance.
+const cardColours: Record<PaymentStatus, string> = {
+  awaiting_receipt: "border-[#cfe0ef] bg-[#f1f7fc]",
+  pending_review: "border-[#f1e2a8] bg-[#fffbeb]",
+  verified: "border-[#c6e2cf] bg-[#f0f8f2]",
+  rejected: "border-[#f0cfc8] bg-[#fdf2f0]",
+};
+
+const filters:{ label: string; status?: PaymentStatus }[] = [
   { label: "All" },
   ...PAYMENT_STATUSES.map((status) => ({ label: PAYMENT_STATUS_LABELS[status], status })),
 ];
@@ -69,7 +77,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
           {orders.map((order) => (
             <li
               key={order.id}
-              className="rounded-3xl border border-[#e6dfd3] bg-white p-5 shadow-[0_10px_30px_rgba(20,63,49,0.07)] sm:p-6"
+              className={`rounded-3xl border p-5 shadow-[0_10px_30px_rgba(20,63,49,0.07)] sm:p-6 ${cardColours[order.payment_status]}`}
             >
               <article aria-labelledby={`order-${order.id}`}>
                 <header className="flex flex-wrap items-start justify-between gap-2">
@@ -77,7 +85,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                     <h2 id={`order-${order.id}`} className="text-lg font-semibold">
                       {order.reference}
                     </h2>
-                    <p className="text-sm text-[#819087]">
+                    <p className="text-sm text-[#627269]">
                       {new Date(order.created_at).toLocaleString("en-MY", {
                         timeZone: "Asia/Kuala_Lumpur",
                       })}
@@ -86,24 +94,24 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                   <p className="font-bold tabular-nums text-[#1d5b45]">{formatRinggit(order.total_sen)}</p>
                 </header>
                 <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                  <div className="rounded-xl bg-[#f3efe7] p-3">
-                    <dt className="text-xs font-bold uppercase tracking-wider text-[#819087]">Customer</dt>
+                  <div className="rounded-xl bg-white/70 p-3">
+                    <dt className="text-xs font-bold uppercase tracking-wider text-[#627269]">Customer</dt>
                     <dd>{order.customer_full_name}</dd>
                   </div>
-                  <div className="rounded-xl bg-[#f3efe7] p-3">
-                    <dt className="text-xs font-bold uppercase tracking-wider text-[#819087]">Phone</dt>
+                  <div className="rounded-xl bg-white/70 p-3">
+                    <dt className="text-xs font-bold uppercase tracking-wider text-[#627269]">Phone</dt>
                     <dd>{order.phone_number}</dd>
                   </div>
-                  <div className="rounded-xl bg-[#f3efe7] p-3">
-                    <dt className="text-xs font-bold uppercase tracking-wider text-[#819087]">Delivery batch</dt>
+                  <div className="rounded-xl bg-white/70 p-3">
+                    <dt className="text-xs font-bold uppercase tracking-wider text-[#627269]">Delivery batch</dt>
                     <dd>{order.delivery_batch_label}</dd>
                   </div>
-                  <div className="rounded-xl bg-[#f3efe7] p-3">
-                    <dt className="text-xs font-bold uppercase tracking-wider text-[#819087]">Delivery address</dt>
+                  <div className="rounded-xl bg-white/70 p-3">
+                    <dt className="text-xs font-bold uppercase tracking-wider text-[#627269]">Delivery address</dt>
                     <dd className="break-words">{order.delivery_address}</dd>
                   </div>
                 </dl>
-                <ul className="mt-4 border-t border-[#e6dfd3] pt-3 text-sm">
+                <ul className="mt-4 border-t border-black/10 pt-3 text-sm">
                   {order.order_items.map((item) => (
                     <li
                       key={item.item_code}
@@ -128,6 +136,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                     paymentReference: order.payment_reference,
                     rejectionReason: order.rejection_reason,
                     rejectionNote: order.rejection_note,
+                    customerMessagedAt: order.customer_messaged_at,
                   }}
                 />
               </article>
