@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PaymentReviewPanel } from "@/components/PaymentReviewPanel";
-import { StaffLogoutButton } from "@/components/StaffLogoutButton";
 import { formatRinggit } from "@/lib/money";
 import { isPaymentStatus, PAYMENT_STATUS_LABELS, PAYMENT_STATUSES, type PaymentStatus } from "@/lib/payment-receipt";
 import { getStaffOrders } from "@/lib/staff-orders";
@@ -40,7 +39,6 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
             Customer order details are visible only to authorized staff.
           </p>
         </div>
-        <StaffLogoutButton />
       </header>
 
       <nav aria-label="Filter by payment status" className="-mx-4 mb-6 overflow-x-auto px-4">
