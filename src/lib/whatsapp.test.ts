@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { buildPaymentRejectedMessage, buildWhatsAppLink, toWhatsAppNumber } from "@/lib/whatsapp";
+import {
+  buildOrderCancelledMessage,
+  buildPaymentRejectedMessage,
+  buildWhatsAppLink,
+  toWhatsAppNumber,
+} from "@/lib/whatsapp";
 
 describe("toWhatsAppNumber", () => {
   test.each([
@@ -40,5 +45,16 @@ describe("payment rejected WhatsApp message", () => {
 
   test("returns null when the phone number cannot be used", () => {
     expect(buildWhatsAppLink("not a phone", message)).toBeNull();
+  });
+});
+
+describe("order cancelled WhatsApp message", () => {
+  test("tells the customer the order is cancelled, without asking for a receipt", () => {
+    expect(
+      buildOrderCancelledMessage({ reference: "KP-TEST-2345-ABCD", totalSen: 2500, reason: "No payment received in time" }),
+    ).toBe(
+      "Hi, this is Keteng Plates about order KP-TEST-2345-ABCD (RM25.00). " +
+        "Your order has been cancelled: No payment received in time. If you think this is a mistake, please reply here.",
+    );
   });
 });

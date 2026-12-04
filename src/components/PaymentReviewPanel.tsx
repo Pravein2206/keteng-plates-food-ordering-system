@@ -2,19 +2,26 @@
 
 // Payment review for one order in the staff queue (US05):
 // view receipt, Verify / Reject (with reason, then message the customer) / Undo.
+// Orders still awaiting a receipt can also be rejected (e.g. not paid in time);
+// they get their own reasons and an "order cancelled" message.
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
   describeRejection,
   getAllowedReviewActions,
   REJECTION_REASON_LABELS,
-  REJECTION_REASONS,
+  rejectionReasonsFor,
   REVIEW_NOTE_MAX_LENGTH,
   type PaymentStatus,
   type RejectionReason,
   type ReviewRequest,
 } from "@/lib/payment-receipt";
-import { buildPaymentRejectedMessage, buildWhatsAppLink, toWhatsAppNumber } from "@/lib/whatsapp";
+import {
+  buildOrderCancelledMessage,
+  buildPaymentRejectedMessage,
+  buildWhatsAppLink,
+  toWhatsAppNumber,
+} from "@/lib/whatsapp";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
 
 export type PaymentReviewOrder = {
@@ -51,13 +58,16 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
   const [error, setError] = useState("");
 
   const actions = getAllowedReviewActions(order.paymentStatus);
+  // Every uploaded receipt comes with a payment reference, so this tells us if there was one.
+  const hasReceipt = order.paymentReference !== null;
+  const buildMessage = hasReceipt ? buildPaymentRejectedMessage : buildOrderCancelledMessage;
   const reasonGroup = `reject-reason-${order.id}`;
   const noteId = `reject-note-${order.id}`;
 
   const whatsAppLinkFor = (rejectionReason: RejectionReason, rejectionNote: string | null) =>
     buildWhatsAppLink(
       order.phoneNumber,
-      buildPaymentRejectedMessage({
+      buildMessage({
         reference: order.reference,
         totalSen: order.totalSen,
         reason: describeRejection(rejectionReason, rejectionNote),
@@ -98,8 +108,8 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
     }
   };
 
-  const handleReject = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  // Saves the rejection; with messageCustomer, then opens WhatsApp with the message.
+  const reject = (messageCustomer: boolean) => {
     if (!reason) {
       setError("Choose a reason for rejecting this payment.");
       return;
@@ -110,7 +120,7 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
       return;
     }
 
-    const link = whatsAppLinkFor(reason, trimmedNote);
+    const link = messageCustomer ? whatsAppLinkFor(reason, trimmedNote) : null;
     // Open the tab now, while the click is still happening, or the browser blocks it.
     // It only goes to WhatsApp once the rejection is saved.
     const whatsAppTab = link ? window.open("", "_blank") : null;
@@ -149,8 +159,12 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
         <PaymentStatusBadge status={order.paymentStatus} />
       </div>
 
-      {order.paymentStatus === "awaiting_receipt" ? (
-        <p className="mt-2 text-sm text-[#496257]">The customer has not uploaded a receipt yet.</p>
+      {!hasReceipt ? (
+        <p className="mt-2 text-sm text-[#496257]">
+          {order.paymentStatus === "awaiting_receipt"
+            ? "The customer has not uploaded a receipt yet."
+            : "No receipt was uploaded."}
+        </p>
       ) : (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <a
@@ -228,18 +242,25 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
               onClick={() => void run(async () => void (await send({ action: "undo" })))}
               className={outlineButton}
             >
-              Undo (back to Needs review)
+              {hasReceipt ? "Undo (back to Needs review)" : "Undo (back to Awaiting receipt)"}
             </button>
           ) : null}
         </div>
       ) : null}
 
       {isRejecting ? (
-        <form onSubmit={handleReject} noValidate className="mt-3 flex flex-col gap-3">
+        <form
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            reject(canMessage);
+          }}
+          noValidate className="mt-3 flex flex-col gap-3">
           <fieldset>
-            <legend className="text-sm font-semibold">Why are you rejecting this payment?</legend>
+            <legend className="text-sm font-semibold">
+              {hasReceipt ? "Why are you rejecting this payment?" : "Why are you rejecting this order?"}
+            </legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {REJECTION_REASONS.map((option) => (
+              {rejectionReasonsFor(order.paymentStatus).map((option) => (
                 <label
                   key={option}
                   className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#d8d0c3] bg-white px-3 text-sm"
@@ -280,8 +301,18 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={isSaving} className={`${buttonBase} bg-[#a94816] text-white hover:bg-[#8b3f22]`}>
-              {isSaving ? "Saving…" : canMessage ? "Reject and message customer" : "Reject payment"}
+              {isSaving ? "Saving…" : canMessage ? "Reject and message customer" : "Reject"}
             </button>
+            {canMessage ? (
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => reject(false)}
+                className={outlineButton}
+              >
+                Reject without message
+              </button>
+            ) : null}
             <button
               type="button"
               disabled={isSaving}

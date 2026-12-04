@@ -40,10 +40,10 @@ async function click(name: string | RegExp) {
 }
 
 describe("PaymentReviewPanel", () => {
-  test("an order without a receipt has no review buttons", () => {
+  test("an order without a receipt can only be rejected, and has no receipt link", () => {
     render(<PaymentReviewPanel order={{ ...base, paymentStatus: "awaiting_receipt", paymentReference: null }} />);
     expect(screen.getByText("Awaiting receipt")).toBeDefined();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Reject"]);
     expect(screen.queryByRole("link", { name: "View receipt" })).toBeNull();
   });
 
@@ -154,7 +154,8 @@ describe("PaymentReviewPanel", () => {
     render(<PaymentReviewPanel order={{ ...base, phoneNumber: "unknown" }} />);
     fireEvent.click(screen.getByRole("button", { name: "Reject" }));
     fireEvent.click(screen.getByRole("radio", { name: "Wrong amount" }));
-    await click("Reject payment");
+    expect(screen.queryByRole("button", { name: "Reject without message" })).toBeNull();
+    await click("Reject");
     expect(openMock).not.toHaveBeenCalled();
     expect(sentBodies()).toEqual([{ action: "reject", reason: "wrong_amount", note: null }]);
   });
@@ -167,5 +168,48 @@ describe("PaymentReviewPanel", () => {
     await click("Verify payment");
     expect(screen.getByRole("alert").textContent).toBe("This payment was changed by someone else.");
     expect(refresh).toHaveBeenCalled();
+  });
+  describe("orders still awaiting a receipt", () => {
+    const unpaid: PaymentReviewOrder = { ...base, paymentStatus: "awaiting_receipt", paymentReference: null };
+
+    test("can be rejected with no-receipt reasons only, and the customer is told the order is cancelled", async () => {
+      render(<PaymentReviewPanel order={unpaid} />);
+      expect(screen.queryByRole("button", { name: "Verify payment" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+
+      expect(screen.getByText("Why are you rejecting this order?")).toBeDefined();
+      expect(screen.queryByRole("radio", { name: "Wrong amount" })).toBeNull();
+      fireEvent.click(screen.getByRole("radio", { name: "No payment received in time" }));
+      await click("Reject and message customer");
+
+      expect(sentBodies()).toEqual([
+        { action: "reject", reason: "not_paid_in_time", note: null },
+        { action: "mark_messaged" },
+      ]);
+      const text = new URL(fakeTab.location.href).searchParams.get("text") ?? "";
+      expect(text).toContain("Your order has been cancelled: No payment received in time.");
+      expect(text).not.toContain("receipt");
+    });
+
+    test("Reject without message saves the rejection and opens no WhatsApp", async () => {
+      render(<PaymentReviewPanel order={unpaid} />);
+      fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Delivery time has passed" }));
+      await click("Reject without message");
+
+      expect(sentBodies()).toEqual([{ action: "reject", reason: "delivery_time_passed", note: null }]);
+      expect(openMock).not.toHaveBeenCalled();
+    });
+
+    test("a rejected unpaid order undoes back to Awaiting receipt", () => {
+      render(
+        <PaymentReviewPanel
+          order={{ ...unpaid, paymentStatus: "rejected", rejectionReason: "customer_cancelled" }}
+        />,
+      );
+      expect(screen.getByText(/Rejected: Customer asked to cancel/)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Undo (back to Awaiting receipt)" })).toBeDefined();
+      expect(screen.queryByRole("link", { name: "View receipt" })).toBeNull();
+    });
   });
 });
