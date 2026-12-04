@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { ORDERS_CHECK_MS, StaffOrdersToolbar, staffOrdersHref } from "./StaffOrdersToolbar";
+import { ORDERS_CHECK_MS, StaffOrdersToolbar } from "./StaffOrdersToolbar";
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -39,16 +39,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-});
-
-describe("staffOrdersHref", () => {
-  test("leaves today out of the link and keeps the status", () => {
-    expect(staffOrdersHref("2026-12-05", "2026-12-05")).toBe("/staff/orders");
-    expect(staffOrdersHref("2026-12-05", "2026-12-05", "verified")).toBe("/staff/orders?status=verified");
-    expect(staffOrdersHref("2026-12-04", "2026-12-05", "verified")).toBe(
-      "/staff/orders?date=2026-12-04&status=verified",
-    );
-  });
 });
 
 describe("StaffOrdersToolbar", () => {

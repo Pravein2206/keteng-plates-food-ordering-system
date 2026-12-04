@@ -10,6 +10,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import type { PaymentStatus } from "@/lib/payment-receipt";
+import { staffOrdersHref } from "@/lib/staff-orders-href";
 
 export const ORDERS_CHECK_MS = 60_000;
 
@@ -19,15 +20,6 @@ function formatTime(moment: string): string {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-// Link to the queue for one day and (optionally) one payment status.
-export function staffOrdersHref(date: string, today: string, status?: PaymentStatus): string {
-  const params = new URLSearchParams();
-  if (date !== today) params.set("date", date);
-  if (status) params.set("status", status);
-  const query = params.toString();
-  return query ? `/staff/orders?${query}` : "/staff/orders";
 }
 
 export function StaffOrdersToolbar({

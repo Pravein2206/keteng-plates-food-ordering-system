@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { PaymentReviewPanel } from "@/components/PaymentReviewPanel";
-import { StaffOrdersToolbar, staffOrdersHref } from "@/components/StaffOrdersToolbar";
+import { StaffOrdersToolbar } from "@/components/StaffOrdersToolbar";
+import { staffOrdersHref } from "@/lib/staff-orders-href";
 import { isDateString, malaysiaDateOf } from "@/lib/malaysia-day";
 import { formatRinggit } from "@/lib/money";
 import { isPaymentStatus, PAYMENT_STATUS_LABELS, PAYMENT_STATUSES, type PaymentStatus } from "@/lib/payment-receipt";
@@ -26,7 +28,8 @@ const filters:{ label: string; status?: PaymentStatus }[] = [
 export default async function StaffOrdersPage({ searchParams }: PageProps<"/staff/orders">) {
   const { status: requestedStatus, date: requestedDate } = await searchParams;
   const status = isPaymentStatus(requestedStatus) ? requestedStatus : undefined;
-  // Read the request first, then the clock, so "today" is worked out per request.
+  // Wait for the real request before reading the clock, so "today" is never cached.
+  await connection();
   const now = new Date();
   const today = malaysiaDateOf(now);
   // Days after today have no orders (same-day orders only), so show today instead.
