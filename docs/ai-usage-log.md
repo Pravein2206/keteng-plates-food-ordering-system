@@ -525,6 +525,12 @@ pages their own header.
   (12 fake orders for today, 3 per batch) as a script, not a migration, so it never reaches the real
   shop database.
 - The background check returns only order ids and states, not customer details.
+- **Unpaid orders:** we noticed Awaiting receipt orders could not be removed. We asked why an order
+  can exist without a receipt; the agent explained the order must be saved first (final total,
+  reference, secure upload). We chose to reuse "Rejected" (no new status) with three no-receipt
+  reasons, an "order cancelled" WhatsApp message, "Reject without message", and Undo back to
+  Awaiting receipt (migration 0007). The agent's first version still showed "View receipt" on such
+  orders; a test caught it.
 - *Team review:* add anything the reviewer changes here.
 
 ### What we learned

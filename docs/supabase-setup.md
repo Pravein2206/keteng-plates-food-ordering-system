@@ -136,6 +136,20 @@ staff-only `mark_customer_messaged` function, and updates `review_payment` so th
 Reject and Undo all clear that time. The app only knows WhatsApp was opened, not whether staff
 pressed send.
 
+### Rejecting unpaid orders (added during US06)
+
+Run `supabase/migrations/0007_reject_unpaid_orders.sql` once, after 0006. Until it is run, rejecting
+an Awaiting receipt order shows an error (the rest of the app still works).
+
+It lets "Rejected" exist without a receipt, adds three reasons (No payment received in time,
+Delivery time has passed, Customer asked to cancel) and updates `review_payment`: Reject is allowed
+from Awaiting receipt with those reasons (or Other), and Undo sends such an order back to Awaiting
+receipt. Guests still cannot upload a receipt to a rejected order.
+
+**Test it:** run `supabase/dev/sample-orders.sql`, then on an Awaiting receipt order press Reject,
+pick "No payment received in time" and "Reject without message". The card turns red. Press Undo and
+it goes back to Awaiting receipt (blue).
+
 ### Sample orders for testing (development database only)
 
 `supabase/dev/` holds helper scripts. They are **not migrations**: never run them on the real shop
