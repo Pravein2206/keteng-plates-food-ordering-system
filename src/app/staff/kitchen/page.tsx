@@ -12,9 +12,11 @@ export const metadata: Metadata = {
 };
 
 export default async function KitchenPage({ searchParams }: PageProps<"/staff/kitchen">) {
+  // Read the request first: that tells Next.js this page is built per request,
+  // so it may read the clock afterwards ("today" must never be cached).
+  const requested = (await searchParams).date;
   const now = new Date();
   const today = malaysiaDateOf(now);
-  const requested = (await searchParams).date;
   // The shop only takes same-day orders, so days after today are not shown.
   const date = isDateString(requested) && requested <= today ? requested : today;
 
