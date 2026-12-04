@@ -481,3 +481,49 @@ verify or reject payments, ready for the Sprint 2 presentation on Thu 10 Dec.
 - Real DuitNow QR / bank details are still needed from the owner.
 - The owner should decide how long to keep receipt images.
 - US07: status page by reference, re-upload after rejection, lost-reference recovery.
+
+## 2026-12-05: US06 Kitchen totals (feature/us06-kitchen-totals)
+
+**Agent:** Claude Code (Claude Opus 5.5)
+**Team member:** Pravein (Developer 1)
+
+### Task
+Give the kitchen a page with totals of paid items per day and per delivery batch, and give staff
+pages their own header.
+
+### Prompt / approach
+1. Same as US05: asked the agent to read us06.md, list its doubts and plan before coding. The story
+   again had **no acceptance criteria**, so we agreed them first and wrote them into us06.md.
+2. Decisions: today (Malaysia time) by default with a date picker, no future days; whole-day total,
+   then one card per batch grouped Mains / Add-ons / Drinks; big numbers count Verified orders only,
+   with a grey "+N waiting for payment check"; no printing.
+3. We asked the agent to check whether staff roles were mentioned anywhere. They were not, so every
+   staff account can see the page.
+4. Small commits: helpers with tests, kitchen page, staff header, docs.
+
+### What the agent produced
+- `kitchen-totals.ts` (one tested function that builds all totals) and `malaysia-day.ts`
+- `/staff/kitchen` page, `/api/staff/kitchen` route, loading and error pages for staff
+- Background check every minute with a "Totals have changed. Show latest" bar, instant update when
+  the tab comes back, and a small "Last updated · Refresh now"
+- Staff header (Orders · Kitchen · Sign out) instead of the customer Home / Menu / Cart / Order now
+- 24 new tests
+
+### What was corrected along the way
+- **Auto refresh:** the first idea refreshed the page on a timer. We did not want numbers moving
+  while staff are reading them, so the agent changed it to a background check that only offers
+  "Show latest", plus an update when staff return to the tab.
+- **Staff header:** we pointed out that Home / Menu / Cart / Order now are useless for staff, so
+  staff pages now get their own header.
+- **Misleading error:** a staff page that failed to load said "couldn't load the menu". Staff pages
+  now have their own error message with Try again.
+- *Team review:* add anything the reviewer changes here.
+
+### What we learned
+- "Today" must be worked out in Malaysia time, not the server's time (Vercel runs in UTC), or the
+  day would start at 8 am.
+- Showing waiting orders separately lets the kitchen plan ahead without cooking unpaid orders.
+
+### Still uncertain / follow-ups
+- Confirm with the owner that Verified-only is the right rule for cooking.
+- The PR is opened after US05 (#24) is merged, because this branch builds on it.

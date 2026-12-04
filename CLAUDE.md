@@ -52,12 +52,12 @@ cleverness.
 
 ## Current Scope
 
-**Sprint 2 (ends with the presentation on Thu 10 Dec 2026): US05, US06 [confirm]**
+**Sprint 2 (ends with the presentation on Thu 10 Dec 2026): US05, US06**
 
 | Story | What |
 | --- | --- |
 | US05 | Receipt upload with payment reference ID; staff verify / reject (with reason) / undo; WhatsApp message for rejections |
-| US06 | Kitchen totals of paid/confirmed items by batch [confirm] |
+| US06 | Kitchen totals of verified (paid) items per day and batch, with a staff header (Orders · Kitchen · Sign out) |
 
 **Sprint 1 (9-20 Nov 2026), done:** US01 menu, US02 cart, US03 delivery batch and location,
 US04 order submission and restricted staff queue.
@@ -73,6 +73,14 @@ Decisions from US05 that later stories build on:
 - The latest order is saved on the customer's phone so `/payment` survives a reload.
 - Recovering a lost reference with phone number + bank payment reference is proposed for US07
   **[confirm]**.
+
+Decisions from US06:
+
+- Kitchen totals count **verified** orders only; orders waiting for a payment check are shown
+  separately in grey. Days use **Malaysia time** (UTC+8). Future days cannot be chosen.
+- Staff pages never refresh by themselves while staff are viewing them. A background check offers
+  "Show latest" instead.
+- There are no staff roles yet: every signed-in staff account can see every staff page.
 
 ## Business Rules
 
