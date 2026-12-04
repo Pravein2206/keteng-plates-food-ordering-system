@@ -145,11 +145,7 @@ export function KitchenTotalsView({
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
       <header className="mb-5 border-b border-[#e6dfd3] pb-5">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#e87932]">Kitchen</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#143f31]">Kitchen totals</h1>
-        <p className="mt-2 text-sm text-[#627269]">
-          Big numbers are paid (verified) orders. Grey numbers are still waiting for a payment check.
-        </p>
+        <h1 className="text-3xl font-bold tracking-tight text-[#143f31]">Kitchen totals</h1>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <label htmlFor="kitchen-date" className="block text-sm font-semibold text-[#143f31]">
