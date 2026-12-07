@@ -1,3 +1,11 @@
+import { isCustomerAccessToken } from "./customer-access";
+import {
+  isPaymentStatus,
+  REJECTION_REASONS,
+  type PaymentStatus,
+  type RejectionReason,
+} from "./payment-receipt";
+
 // Remembers the customer's latest order on their phone (browser localStorage).
 //
 // Why: to pay, customers leave our page for their bank app. Phones often reload
@@ -21,8 +29,11 @@ export type SavedOrder = {
   items: SavedOrderItem[];
   placedAt: number;
   // "awaiting_receipt" until the receipt is uploaded from this phone.
-  paymentStatus: "awaiting_receipt" | "pending_review";
+  paymentStatus: PaymentStatus;
   paymentReference: string | null;
+  customerAccessToken: string | null;
+  rejectionReason: RejectionReason | null;
+  rejectionNote: string | null;
 };
 
 function isPositiveInteger(value: unknown): value is number {
@@ -40,7 +51,10 @@ function isSavedItem(value: unknown): value is SavedOrderItem {
   );
 }
 
-function isSavedOrder(value: unknown): value is SavedOrder {
+type StoredOrder = Omit<SavedOrder, "customerAccessToken" | "rejectionReason" | "rejectionNote"> &
+  Partial<Pick<SavedOrder, "customerAccessToken" | "rejectionReason" | "rejectionNote">>;
+
+function isStoredOrder(value: unknown): value is StoredOrder {
   if (typeof value !== "object" || value === null) return false;
   const order = value as Record<string, unknown>;
   return (
@@ -51,8 +65,18 @@ function isSavedOrder(value: unknown): value is SavedOrder {
     Array.isArray(order.items) &&
     order.items.every(isSavedItem) &&
     typeof order.placedAt === "number" &&
-    (order.paymentStatus === "awaiting_receipt" || order.paymentStatus === "pending_review") &&
-    (order.paymentReference === null || typeof order.paymentReference === "string")
+    isPaymentStatus(order.paymentStatus) &&
+    (order.paymentReference === null || typeof order.paymentReference === "string") &&
+    (order.customerAccessToken === undefined ||
+      order.customerAccessToken === null ||
+      isCustomerAccessToken(order.customerAccessToken)) &&
+    (order.rejectionReason === undefined ||
+      order.rejectionReason === null ||
+      (typeof order.rejectionReason === "string" &&
+        (REJECTION_REASONS as readonly string[]).includes(order.rejectionReason))) &&
+    (order.rejectionNote === undefined ||
+      order.rejectionNote === null ||
+      typeof order.rejectionNote === "string")
   );
 }
 
@@ -65,11 +89,16 @@ export function loadSavedOrder(
     const raw = storage.getItem(PENDING_ORDER_STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (!isSavedOrder(parsed) || now - parsed.placedAt > PENDING_ORDER_MAX_AGE_MS) {
+    if (!isStoredOrder(parsed) || now - parsed.placedAt > PENDING_ORDER_MAX_AGE_MS) {
       storage.removeItem(PENDING_ORDER_STORAGE_KEY);
       return null;
     }
-    return parsed;
+    return {
+      ...parsed,
+      customerAccessToken: parsed.customerAccessToken ?? null,
+      rejectionReason: parsed.rejectionReason ?? null,
+      rejectionNote: parsed.rejectionNote ?? null,
+    };
   } catch {
     return null;
   }

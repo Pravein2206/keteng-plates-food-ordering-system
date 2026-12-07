@@ -12,6 +12,7 @@ import type { CheckoutData } from "@/types/checkout";
 
 const now = new Date("2026-11-18T00:00:00.000Z");
 const key = "0d4e4c04-9e0a-4a2d-8fe4-ef49ac7b7f04";
+const customerAccessToken = "c".repeat(64);
 const request = {
   items: [{ itemId: 7, quantity: 2 }],
   delivery: {
@@ -31,13 +32,13 @@ describe("submitOrder", () => {
       label: batch.id === "lunch-1" ? "Lunch service" : batch.label,
     }));
     const store: OrderStore = {
-      async submit(_key, order) {
+      async submit(_key, _customerAccessToken, order) {
         persisted.push(order);
         return { reference: "KP-TEST-REFERENCE", totalSen: 3200, duplicate: false };
       },
     };
 
-    await expect(submitOrder(request, key, store, now, batches)).resolves.toEqual({
+    await expect(submitOrder(request, key, customerAccessToken, store, now, batches)).resolves.toEqual({
       reference: "KP-TEST-REFERENCE",
       totalSen: 3200,
       duplicate: false,
@@ -55,7 +56,7 @@ describe("submitOrder", () => {
     const submit = vi.fn();
 
     await expect(
-      submitOrder(request, key, { submit }, now, batches),
+      submitOrder(request, key, customerAccessToken, { submit }, now, batches),
     ).rejects.toBeInstanceOf(OrderSubmissionValidationError);
     expect(submit).not.toHaveBeenCalled();
   });
@@ -68,7 +69,7 @@ describe("submitOrder", () => {
     const store = createSupabaseOrderStore({ rpc } as unknown as SupabaseClient);
 
     await expect(
-      submitOrder(request, key, store, now, DELIVERY_BATCHES),
+      submitOrder(request, key, customerAccessToken, store, now, DELIVERY_BATCHES),
     ).rejects.toThrow("This delivery batch has closed");
   });
 
@@ -79,9 +80,17 @@ describe("submitOrder", () => {
       },
     };
 
-    await expect(submitOrder(request, key, store, now, DELIVERY_BATCHES)).rejects.toBeInstanceOf(
+    await expect(submitOrder(request, key, customerAccessToken, store, now, DELIVERY_BATCHES)).rejects.toBeInstanceOf(
       OrderPersistenceError,
     );
+  });
+
+  test("requires a valid raw customer access token before persisting an order", async () => {
+    const submit = vi.fn();
+    await expect(
+      submitOrder(request, key, "not-a-token", { submit }, now, DELIVERY_BATCHES),
+    ).rejects.toThrow("customer access token");
+    expect(submit).not.toHaveBeenCalled();
   });
 
   test("returns the original reference for a duplicate idempotency key", async () => {
@@ -97,8 +106,8 @@ describe("submitOrder", () => {
       });
     const store = createSupabaseOrderStore({ rpc } as unknown as SupabaseClient);
 
-    const first = await submitOrder(request, key, store, now, DELIVERY_BATCHES);
-    const retry = await submitOrder(request, key, store, now, DELIVERY_BATCHES);
+    const first = await submitOrder(request, key, customerAccessToken, store, now, DELIVERY_BATCHES);
+    const retry = await submitOrder(request, key, customerAccessToken, store, now, DELIVERY_BATCHES);
 
     expect(first.reference).toBe(retry.reference);
     expect(retry.duplicate).toBe(true);
@@ -114,7 +123,7 @@ describe("submitOrder", () => {
     };
 
     await expect(
-      submitOrder(invalidRequest, key, { submit }, now, DELIVERY_BATCHES),
+      submitOrder(invalidRequest, key, customerAccessToken, { submit }, now, DELIVERY_BATCHES),
     ).rejects.toThrow("invalid item or quantity");
     expect(submit).not.toHaveBeenCalled();
   });

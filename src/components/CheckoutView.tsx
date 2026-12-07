@@ -19,6 +19,10 @@ import { buildCartLines, getCheckoutProblems, type CheckoutProblem } from "@/lib
 import { calculateCartTotal } from "@/lib/cart-total";
 import { formatRinggit } from "@/lib/money";
 import { isIdempotencyKey } from "@/lib/order-submission";
+import {
+  createCustomerAccessToken,
+  isCustomerAccessToken,
+} from "@/lib/customer-access";
 import type { MenuItem } from "@/types/menu";
 import type { CheckoutData } from "@/types/checkout";
 import { useCart } from "./CartProvider";
@@ -40,6 +44,7 @@ const initialFormValues: DeliveryFormValues = {
 };
 
 const idempotencyStorageKey = "keteng.order-submission-key";
+const customerAccessStoragePrefix = "keteng.customer-access-token";
 
 function getBatchMessage(reason: DeliveryBatchAvailability["reason"]): string {
   switch (reason) {
@@ -139,14 +144,19 @@ export function CheckoutView({
         idempotencyKey = window.crypto.randomUUID();
         window.sessionStorage.setItem(idempotencyStorageKey, idempotencyKey);
       }
-
+      const customerAccessStorageKey = `${customerAccessStoragePrefix}:${idempotencyKey}`;
+      let customerAccessToken = window.sessionStorage.getItem(customerAccessStorageKey);
+      if (!isCustomerAccessToken(customerAccessToken)) {
+        customerAccessToken = createCustomerAccessToken();
+        window.sessionStorage.setItem(customerAccessStorageKey, customerAccessToken);
+      }
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Idempotency-Key": idempotencyKey,
         },
-        body: JSON.stringify(checkoutData),
+        body: JSON.stringify({ ...checkoutData, customerAccessToken }),
       });
       const result: unknown = await response.json();
       if (!response.ok) {
@@ -188,10 +198,14 @@ export function CheckoutView({
         placedAt: new Date().getTime(),
         paymentStatus: "awaiting_receipt",
         paymentReference: null,
+        customerAccessToken,
+        rejectionReason: null,
+        rejectionNote: null,
       };
-      window.sessionStorage.removeItem(idempotencyStorageKey);
       // Save the order on this phone first, so /payment survives a reload.
       if (saveOrder(getBrowserStorage(), placedOrder)) {
+        window.sessionStorage.removeItem(idempotencyStorageKey);
+        window.sessionStorage.removeItem(customerAccessStorageKey);
         setIsOpeningPayment(true);
         router.replace("/payment");
       } else {

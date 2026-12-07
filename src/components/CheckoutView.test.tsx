@@ -14,6 +14,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: routerReplace }
 const initialNow = "2026-11-18T00:00:00.000Z";
 
 beforeEach(() => {
+  localStorage.clear();
   sessionStorage.clear();
   routerReplace.mockClear();
 });
@@ -126,6 +127,8 @@ describe("CheckoutView", () => {
     expect(screen.queryByText("Order submitted")).toBeNull();
     expect(loadCart(localStorage)).toEqual([{ itemId: testMain.id, quantity: 1 }]);
     const firstRequestKey = fetch.mock.calls[0][1].headers["Idempotency-Key"];
+    const firstRequestBody = JSON.parse(fetch.mock.calls[0][1].body as string) as Record<string, unknown>;
+    const firstCustomerAccessToken = firstRequestBody.customerAccessToken;
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Place order" }));
@@ -133,6 +136,8 @@ describe("CheckoutView", () => {
 
     expect(await screen.findByText("Order placed. Opening payment…")).toBeDefined();
     expect(fetch.mock.calls[1][1].headers["Idempotency-Key"]).toBe(firstRequestKey);
+    expect(fetch.mock.calls[1][1].headers).not.toHaveProperty("X-Customer-Access-Token");
+    expect(JSON.parse(fetch.mock.calls[1][1].body as string).customerAccessToken).toBe(firstCustomerAccessToken);
     expect(loadCart(localStorage)).toEqual([]);
     // US05: the order is saved on this phone before moving to the payment page.
     expect(loadSavedOrder(localStorage)).toMatchObject({
@@ -141,7 +146,9 @@ describe("CheckoutView", () => {
       batchLabel: "Lunch 1",
       items: [{ name: testMain.name, quantity: 1 }],
       paymentStatus: "awaiting_receipt",
+      customerAccessToken: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
+    expect(firstCustomerAccessToken).toBe(loadSavedOrder(localStorage)?.customerAccessToken);
     expect(routerReplace).toHaveBeenCalledWith("/payment");
   });
 

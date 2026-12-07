@@ -542,6 +542,117 @@ pages their own header.
 - Confirm with the owner that Verified-only is the right rule for cooking.
 - The PR is opened after US05 (#24) is merged, because this branch builds on it.
 
+---
+
+## 2026-12-07: US05 owner feedback and secure receipt replacement
+
+**Agent:** Copilot SDK in VS Code
+**Team member:** Mutallib (Scrum Master / Product Owner)
+
+### Task
+Complete the owner-confirmed US05 receipt re-upload and customer payment-status workflow without
+changing the original US05 or US06 branches, applying migrations, or integrating an unprovided QR.
+
+### Prompt / approach
+- Verified the clean feature branch and that it starts from Pravein's US05 commit.
+- Read US05, the payment/upload code, and migrations 0005 and 0006. Compared migration 0007 and the
+  kitchen query from the US06 branch before making database changes.
+- Confirmed with the user that receipt actions need a separate random customer token, with only its
+  SHA-256 hash stored in the database. The raw token stays in the customer's saved order; its hash
+  authorizes limited status reads and receipt uploads. Database functions and Storage RLS enforce
+  these checks.
+- Read the bundled Next.js 16 Route Handler and Client Component guides before editing Next.js code.
+
+### What the agent produced
+- Order submission now registers a 256-bit customer access token hash atomically. The customer
+  payment page requests current status securely and offers a corrected-receipt upload after an
+  eligible rejection.
+- Receipt uploads use short-lived, single-object grants. The token and its hash are not included in
+  receipt object paths; receipt storage remains private, and customer operations cannot verify
+  payments.
+- Added migration 0008 after the US06 migration 0007, documented the sequence, and added focused
+  tests for access hashes, status refresh, initial/replacement uploads, and duplicate/unauthorized
+  attempts.
+
+### What was corrected along the way
+- The user selected a separate customer token instead of reusing the checkout idempotency key.
+- Migration 0007 already exists on the US06 branch. Migration 0008 depends on it and does not edit
+  it; neither migration was applied.
+- No official QR image was available in the workspace, so the existing placeholder remains.
+- The US06 kitchen query includes both `verified` and `pending_review`. It was left unchanged because
+  the user asked to keep this work strictly within US05.
+
+### What we learned
+- A random order reference is not proof of customer ownership. Guest uploads need a separate
+  capability checked by both database functions and storage policy.
+- Supabase Storage insert policies cannot read a request-body token, so a short-lived upload grant
+  allows Storage RLS to authorize one private object without putting the customer token in its path.
+
+### Still uncertain / follow-ups
+- Migration 0008 has not been run against Supabase; review it with migrations 0005–0007 and test the
+  sequence against a non-production project before use.
+- Historical orders are preserved but do not receive customer credentials. Customers without a
+  saved credential cannot use secure status/re-upload until a recovery process is designed.
+
+### Validation
+- `npm test`: passed (30 test files, 225 tests).
+- `npm run lint`: passed.
+- `npx next typegen` and `npx tsc --noEmit`: passed.
+- `npm run build`: compilation and TypeScript passed; prerendering stopped because
+  `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are not configured locally.
+
+## 2026-12-07: Integrating the owner-provided DuitNow QR
+
+**Agent:** Copilot SDK in VS Code
+
+### Task and approach
+- Added the attached official QR image unchanged at `public/duitnow-qr.jpeg`; verified the copied
+  file against the attachment with SHA-256.
+- Replaced the payment-page placeholder with a responsive Next.js Image, preserving the prominent
+  amount and manual banking/e-wallet payment and receipt-upload instructions.
+
+### Validation
+- `npm test -- src/components/PaymentStep.test.tsx`: passed (12 tests).
+- `npx eslint src/components/PaymentStep.tsx src/components/PaymentStep.test.tsx`: passed.
+- `npx tsc --noEmit`: passed.
+- The US06 kitchen filter must exclude `pending_review` before kitchen totals are used for
+  preparation.
+
+## 2026-12-07: US05 token security and upload-limit review
+
+**Agent:** Copilot SDK in VS Code
+
+### Task and decisions
+- Addressed an independent review finding that sending a browser-computed SHA-256 digest made the
+  stored digest a reusable credential.
+- The user approved hashing the original random token inside PostgreSQL security-definer functions.
+  The token is sent only in HTTPS request/RPC bodies; application errors, URLs, receipt paths and
+  staff views do not contain it.
+- The user chose to defer legacy-order recovery. Orders without a credential remain inaccessible
+  through customer status/upload functions; a future staff-issued, one-time code needs separate
+  approval and private identity verification.
+- The user approved five upload grants per order per rolling 24 hours. No receipt files are
+  automatically deleted; retention/cleanup remains an owner decision.
+
+### What the agent produced
+- Updated checkout, status refresh and receipt upload to send the original token to the database;
+  database functions compute and compare its SHA-256 digest and store only that digest.
+- Prevented idempotent retries from assigning a new token to a historical order without an existing
+  access record. Added a 0006/0007 migration preflight and documented the merge/deployment sequence.
+- Replaced the lifetime five-file cap with the approved grant-rate limit and customer-facing
+  guidance. Receipt objects remain private and are not deleted by the migration.
+- Added security-focused TypeScript and migration-contract tests.
+
+### Final validation
+- `npm test`: passed (31 test files, 234 tests).
+- `npm run lint`: passed.
+- `npx tsc --noEmit`: passed.
+- `git diff --check`: passed.
+- `npm run build`: compilation and TypeScript passed; prerendering stopped on `/cart` because
+  `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are not configured in this
+  workspace.
+- Migration 0008 was reviewed locally but was not applied to Supabase.
+
 ## 2026-12-07: US06 verified-only kitchen totals (feature/us06-owner-feedback-mutallib03)
 
 ### Task

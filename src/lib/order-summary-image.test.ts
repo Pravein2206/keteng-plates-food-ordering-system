@@ -13,6 +13,9 @@ describe("order summary picture", () => {
     placedAt: Date.UTC(2026, 11, 5, 4, 30),
     paymentStatus: "pending_review",
     paymentReference: "BANK1234",
+    customerAccessToken: "a".repeat(64),
+    rejectionReason: null,
+    rejectionNote: null,
   }).map((line) => line.text);
 
   test("shows the reference, batch, items, total and payment reference", () => {

@@ -8,16 +8,20 @@ import {
   OrderSubmissionValidationError,
   submitOrder,
 } from "@/lib/order-submission";
+import { isCustomerAccessToken } from "@/lib/customer-access";
 import { createClient } from "@/lib/supabase/server";
 
 const noStore = { "Cache-Control": "no-store" };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 export async function POST(request: Request) {
   const idempotencyKey = request.headers.get("Idempotency-Key") ?? "";
   if (!isIdempotencyKey(idempotencyKey)) {
     return Response.json({ error: "A valid idempotency key is required." }, { status: 400, headers: noStore });
   }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -25,13 +29,23 @@ export async function POST(request: Request) {
     return Response.json({ error: "The order request must contain valid JSON." }, { status: 400, headers: noStore });
   }
 
+  const requestBody = isRecord(body) ? body : null;
+  const customerAccessToken = requestBody?.customerAccessToken;
+  if (!isCustomerAccessToken(customerAccessToken)) {
+    return Response.json({ error: "A valid customer access token is required." }, { status: 400, headers: noStore });
+  }
+  const orderBody = requestBody
+    ? { items: requestBody.items, delivery: requestBody.delivery }
+    : body;
+
   try {
     const client = await createClient();
     const now = new Date();
     const batches = await getDeliveryBatches(client);
     const result = await submitOrder(
-      body,
+      orderBody,
       idempotencyKey,
+      customerAccessToken,
       createSupabaseOrderStore(client),
       now,
       batches,

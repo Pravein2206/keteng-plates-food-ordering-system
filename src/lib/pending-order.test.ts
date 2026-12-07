@@ -15,6 +15,9 @@ const order: SavedOrder = {
   placedAt: 1_000_000,
   paymentStatus: "awaiting_receipt",
   paymentReference: null,
+  customerAccessToken: "a".repeat(64),
+  rejectionReason: null,
+  rejectionNote: null,
 };
 
 describe("saved order on this phone", () => {
@@ -27,8 +30,38 @@ describe("saved order on this phone", () => {
     saveOrder(localStorage, order);
     const raw = localStorage.getItem(PENDING_ORDER_STORAGE_KEY) ?? "";
     expect(Object.keys(JSON.parse(raw)).sort()).toEqual(
-      ["batchLabel", "items", "paymentReference", "paymentStatus", "placedAt", "reference", "totalSen"].sort(),
+      [
+        "batchLabel",
+        "customerAccessToken",
+        "items",
+        "paymentReference",
+        "paymentStatus",
+        "placedAt",
+        "reference",
+        "rejectionNote",
+        "rejectionReason",
+        "totalSen",
+      ].sort(),
     );
+  });
+
+  test("keeps older saved orders readable without assigning them a credential", () => {
+    const legacyOrder = {
+      reference: order.reference,
+      totalSen: order.totalSen,
+      batchLabel: order.batchLabel,
+      items: order.items,
+      placedAt: order.placedAt,
+      paymentStatus: order.paymentStatus,
+      paymentReference: order.paymentReference,
+    };
+    localStorage.setItem(PENDING_ORDER_STORAGE_KEY, JSON.stringify(legacyOrder));
+
+    expect(loadSavedOrder(localStorage, order.placedAt + 1)).toMatchObject({
+      customerAccessToken: null,
+      rejectionReason: null,
+      rejectionNote: null,
+    });
   });
 
   test("forgets an order older than 3 days", () => {

@@ -104,8 +104,9 @@ What it does:
 - **Payment status** on every order: `awaiting_receipt` → `pending_review` → `verified` or
   `rejected` (staff can undo back to `pending_review`). Existing orders start as `awaiting_receipt`.
 - **Private `payment-receipts` storage bucket** (JPG/PNG/PDF, max 5 MB). Guests can only upload
-  into the folder of an order that is still awaiting its receipt (max 5 files per order). Only
-  staff can view receipts, through links that expire after 5 minutes.
+  into the folder of an order that is still awaiting its receipt (at this stage, max 5 files per
+  order). Migration 0008 later replaces that lifetime file cap with a rolling upload-attempt limit.
+  Only staff can view receipts, through links that expire after 5 minutes.
 - **`attach_payment_receipt`** (guests) and **`review_payment`** (staff only) database functions.
   Staff have no direct UPDATE rights on orders; every status change goes through these checks.
 
@@ -162,6 +163,57 @@ database.
 Run them in the SQL Editor like a migration. The last query in `sample-orders.sql` should show 12
 orders, 3 per batch. Sample orders have no real receipt picture, so "View receipt" shows an error
 for them.
+
+### Migration ordering: US06 and secure receipt replacement
+
+The US06 branch `feature/us06-kitchen-totals` adds
+`supabase/migrations/0007_reject_unpaid_orders.sql`. Migration 0008 is a follow-up on this US05
+branch. It checks for the 0006 column and the 0007 rejection constraint before changing the schema.
+
+**Branch and database order:**
+
+1. Review and merge the US06 PR containing migration 0007 into `main` first.
+2. Update this US05 feature branch from the updated `main`; do not edit Pravein's original branches.
+   Confirm the merged tree contains migrations 0005, 0006 and 0007 before reviewing/merging 0008.
+3. In the database, apply migrations in order: 0005, 0006, 0007, then 0008. Never apply 0008 first.
+4. Coordinate the 0008 database migration and the matching application deployment in a planned
+   maintenance window. The new app calls the token-based RPCs and 0008 revokes the old guest RPCs;
+   the old and new app/database contracts are not interchangeable. Have customers reload the app
+   after deployment. If a zero-downtime rollout is required, design separate expand/contract
+   migrations before scheduling production.
+
+Migration 0008 preserves existing order and payment rows. A new customer token is generated with
+secure browser randomness and retained with the saved order on that device. The original token is
+sent only in HTTPS request/RPC bodies. PostgreSQL security-definer functions hash it with SHA-256
+before comparing it to the digest in a private table. The browser never receives or sends the
+stored digest as a credential. Do not log request bodies or tokens; the token is not returned in
+responses, URLs, receipt paths, or staff views. The table has no guest or staff read policy.
+Customer RPCs reveal only limited payment status and rejection details.
+
+Receipt uploads use a short-lived, single-object storage grant. Its random grant ID, not the
+customer token or digest, appears in the private storage path. A customer may request at most five
+upload grants per order during any rolling 24-hour period, including initial and corrected receipt
+attempts. Each grant issuance counts, even if the transfer is interrupted. The payment page tells
+customers to contact the shop if they reach the limit; staff can explain the limit but cannot use
+the order reference alone to grant customer access.
+
+No receipt files are automatically deleted. Expired upload-grant metadata older than 24 hours may
+be pruned by the grant function, but receipt objects remain private in Storage. The owner must
+decide a receipt-retention period and approve any future file cleanup before a migration deletes
+receipt objects.
+
+Historical orders are not assigned credentials. Customers with no saved token cannot refresh
+status or upload from the payment page; the order reference alone is not enough. For later
+consideration, a safe recovery option is a staff-issued, short-lived, single-use code after staff
+verifies the customer through an owner-approved private channel. The customer would enter the code
+in a form (not a URL), and the database would store only its hash. This recovery flow is deferred;
+do not add a reference-only fallback.
+
+After review, test with synthetic data only: place an order, upload a receipt, reject it as staff,
+refresh the customer page, upload a corrected receipt, and confirm it returns to **Needs review**.
+Also test that a stored digest alone, an invalid token, a different customer's token, and a legacy
+order without a token cannot access the order. Verify that only staff can read private receipts or
+verify payment. Do not use a service-role key.
 
 ## Good to know
 

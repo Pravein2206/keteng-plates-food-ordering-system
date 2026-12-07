@@ -1,8 +1,7 @@
-// Uploads a payment receipt straight from the customer's phone to the private
-// "payment-receipts" bucket, then attaches it to the order.
-// Storage rules (0005_payment_review.sql) only allow uploads into the folder of an
-// order that is still waiting for its receipt, so the publishable key is enough.
+// Uploads a payment receipt to the private bucket using a short-lived database
+// grant. The customer access token is never included in the object path.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isCustomerAccessToken } from "@/lib/customer-access";
 
 export const RECEIPT_BUCKET = "payment-receipts";
 
@@ -11,6 +10,7 @@ export class ReceiptUploadError extends Error {
     message: string,
     // The file was stored but not attached yet: retry should reuse this path.
     readonly uploadedPath: string | null = null,
+    readonly uploadGrantId: string | null = null,
   ) {
     super(message);
     this.name = "ReceiptUploadError";
@@ -18,23 +18,47 @@ export class ReceiptUploadError extends Error {
 }
 
 const GENERIC_ERROR = "We could not upload your receipt. Check your connection and try again.";
+const UPLOAD_LIMIT_ERROR =
+  "For security, up to 5 receipt upload attempts are allowed per order every 24 hours. Please contact the shop if you need help.";
 
 export async function uploadPaymentReceipt(
   client: SupabaseClient,
   input: {
     orderReference: string;
     paymentReference: string;
+    customerAccessToken: string;
     // A new file to upload, or the path of a file a previous try already uploaded.
-    receipt: { file: Blob; contentType: string; extension: string } | { existingPath: string };
+    receipt:
+      | { file: Blob; contentType: string; extension: string }
+      | { existingPath: string; uploadGrantId: string };
   },
 ): Promise<"attached" | "already_received"> {
+  if (!isCustomerAccessToken(input.customerAccessToken)) {
+    throw new ReceiptUploadError(GENERIC_ERROR);
+  }
+
   let path: string;
+  let uploadGrantId: string;
 
   if ("existingPath" in input.receipt) {
     path = input.receipt.existingPath;
+    uploadGrantId = input.receipt.uploadGrantId;
   } else {
     const { file, contentType, extension } = input.receipt;
-    const newPath = `${input.orderReference}/${crypto.randomUUID()}.${extension}`;
+    const { data: grantData, error: grantError } = await client.rpc("create_customer_receipt_upload_grant", {
+      p_order_reference: input.orderReference,
+      p_customer_access_token: input.customerAccessToken,
+      p_file_extension: extension,
+    });
+    if (grantError?.message === "Receipt upload limit reached") {
+      throw new ReceiptUploadError(UPLOAD_LIMIT_ERROR);
+    }
+    if (grantError || typeof grantData !== "string" || !/^[0-9a-f-]{36}$/i.test(grantData)) {
+      throw new ReceiptUploadError(GENERIC_ERROR);
+    }
+
+    uploadGrantId = grantData;
+    const newPath = `${input.orderReference}/${uploadGrantId}/${crypto.randomUUID()}.${extension}`;
     const { error } = await client.storage.from(RECEIPT_BUCKET).upload(newPath, file, {
       contentType,
       upsert: false,
@@ -43,15 +67,17 @@ export async function uploadPaymentReceipt(
     path = newPath;
   }
 
-  const { error } = await client.rpc("attach_payment_receipt", {
+  const { error } = await client.rpc("attach_customer_payment_receipt", {
     p_order_reference: input.orderReference,
+    p_customer_access_token: input.customerAccessToken,
+    p_upload_grant_id: uploadGrantId,
     p_receipt_path: path,
     p_payment_reference: input.paymentReference,
   });
   if (error) {
-    // E.g. sent from another tab already. The order has its receipt, so we are done.
+    // Another tab may already have attached this same receipt.
     if (error.message === "Receipt already received") return "already_received";
-    throw new ReceiptUploadError(GENERIC_ERROR, path);
+    throw new ReceiptUploadError(GENERIC_ERROR, path, uploadGrantId);
   }
   return "attached";
 }
