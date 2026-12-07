@@ -7,26 +7,28 @@ const push = vi.fn();
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
-function totalsWith(riceVerified: number, riceWaiting = 0): KitchenTotals {
+function totalsWith(riceQuantity: number): KitchenTotals {
   const section = (id: string, label: string) => ({
     id,
     label,
-    verifiedOrders: riceVerified > 0 ? 1 : 0,
-    waitingOrders: riceWaiting > 0 ? 1 : 0,
+    verifiedOrders: riceQuantity > 0 ? 1 : 0,
     groups:
-      riceVerified + riceWaiting > 0
+      riceQuantity > 0
         ? [
             {
               kind: "main" as const,
               label: "Mains",
-              items: [{ menuItemId: 1, name: "Test Rice", verified: riceVerified, waiting: riceWaiting }],
+              items: [{ menuItemId: 1, name: "Test Rice", quantity: riceQuantity }],
             },
           ]
         : [],
   });
   return {
     wholeDay: section("whole-day", "Whole day"),
-    batches: [section("lunch-1", "Lunch 1"), { ...section("lunch-2", "Lunch 2"), groups: [], verifiedOrders: 0, waitingOrders: 0 }],
+    batches: [
+      section("lunch-1", "Lunch 1 · 12:00 PM"),
+      { ...section("lunch-2", "Lunch 2 · 2:00 PM"), groups: [], verifiedOrders: 0 },
+    ],
   };
 }
 
@@ -44,7 +46,7 @@ function renderView(totals = totalsWith(3)) {
   );
 }
 
-const lunchOne = () => within(screen.getByRole("region", { name: "Lunch 1" }));
+const lunchOne = () => within(screen.getByRole("region", { name: "Lunch 1 · 12:00 PM" }));
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -59,11 +61,11 @@ afterEach(() => {
 });
 
 describe("KitchenTotalsView", () => {
-  test("shows big paid numbers, grey waiting numbers and empty batches", () => {
-    renderView(totalsWith(3, 2));
+  test("shows paid quantities, batch time labels and empty batches", () => {
+    renderView(totalsWith(3));
     expect(lunchOne().getByText("3")).toBeDefined();
-    expect(lunchOne().getByText("+2 waiting for payment check")).toBeDefined();
-    expect(screen.getByText("No paid orders for Lunch 2 yet.")).toBeDefined();
+    expect(screen.queryByText(/waiting for payment check/)).toBeNull();
+    expect(screen.getByText("No paid orders for Lunch 2 · 2:00 PM yet.")).toBeDefined();
     expect(screen.getByText(/Last updated 2:51/)).toBeDefined();
   });
 

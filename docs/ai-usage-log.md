@@ -541,3 +541,35 @@ pages their own header.
 ### Still uncertain / follow-ups
 - Confirm with the owner that Verified-only is the right rule for cooking.
 - The PR is opened after US05 (#24) is merged, because this branch builds on it.
+
+## 2026-12-07: US06 verified-only kitchen totals (feature/us06-owner-feedback-mutallib03)
+
+### Task
+- Update kitchen totals to include verified payments only and display the owner-confirmed delivery times.
+
+### Prompt / approach
+- Keep the work isolated to the US06 worktree. Query and calculate verified orders only, remove waiting-payment quantities from the kitchen view, and display batch times without changing stored labels or inventing cutoffs.
+- Preserve the payment-review queue, kitchen refresh behavior, responsive layout, and staff authorization.
+
+### What the agent produced
+- Restricted the kitchen query and totals calculation to `payment_status = verified`.
+- Removed pending-payment quantities from the kitchen dashboard and added the confirmed times to each batch label.
+- Updated kitchen calculation, query, and UI tests. No SQL migration was needed because database labels were not changed.
+
+### Verification
+- `npm test -- src/lib/kitchen-totals.test.ts src/lib/supabase/kitchen-store.test.ts src/components/KitchenTotalsView.test.tsx` — passed, 3 files and 18 tests.
+- `npm test` — passed, 35 files and 254 tests.
+- `npm run lint` — passed.
+- `npx tsc --noEmit` — passed after Next.js generated route helper types.
+- `npm run build` — compilation and TypeScript checks passed; prerendering stopped because Supabase URL and publishable key are not configured in this workspace.
+- `npm ci` restored dependencies from the existing lockfile. The environment is Node 26.13.1 while `package.json` specifies Node 24.x; npm reported 8 dependency audit issues (7 moderate, 1 critical). No dependency changes were made.
+
+### What was corrected along the way
+- The initial targeted test run could not start because this worktree had no installed dependencies. Dependencies were restored from the tracked lockfile before rerunning validation.
+
+### What we learned
+- Kitchen batch times can be presented as display labels, so stored labels and cutoff settings stay untouched.
+- The US05 branch has a separate pending migration 0008. If a database migration is later needed, integrate it after 0008 and number it 0009; no US06 migration was created here.
+
+### Still uncertain / follow-ups
+- Run the production build in an environment configured with the project's Supabase public URL and publishable key.

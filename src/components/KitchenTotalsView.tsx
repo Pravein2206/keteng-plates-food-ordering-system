@@ -35,7 +35,6 @@ function SectionCard({ section, emptyText, highlight }: { section: KitchenSectio
         </h2>
         <p className="text-sm text-[#627269]">
           {plural(section.verifiedOrders, "paid order")}
-          {section.waitingOrders > 0 ? ` · ${section.waitingOrders} waiting` : ""}
         </p>
       </div>
 
@@ -49,13 +48,8 @@ function SectionCard({ section, emptyText, highlight }: { section: KitchenSectio
               {group.items.map((item) => (
                 <li key={item.menuItemId} className="flex items-center justify-between gap-3 py-2">
                   <span className="min-w-0 text-base text-[#143f31]">{item.name}</span>
-                  <span className="flex shrink-0 items-baseline gap-2">
-                    {item.waiting > 0 ? (
-                      <span className="text-sm text-[#819087]">+{item.waiting} waiting for payment check</span>
-                    ) : null}
-                    <span className="min-w-10 text-right text-3xl font-black tabular-nums text-[#143f31]">
-                      {item.verified}
-                    </span>
+                  <span className="min-w-10 shrink-0 text-right text-3xl font-black tabular-nums text-[#143f31]">
+                    {item.quantity}
                   </span>
                 </li>
               ))}

@@ -25,7 +25,7 @@ export async function getKitchenTotals(client: SupabaseClient, date: string): Pr
       client
         .from("orders")
         .select("delivery_batch_id, delivery_batch_label, payment_status, order_items (menu_item_id, item_name, quantity)")
-        .in("payment_status", ["verified", "pending_review"])
+        .eq("payment_status", "verified")
         .gte("created_at", start)
         .lt("created_at", end),
       getDeliveryBatches(client),

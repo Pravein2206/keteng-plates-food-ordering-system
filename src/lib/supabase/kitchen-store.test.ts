@@ -4,11 +4,11 @@ import { getKitchenTotals, KitchenLoadError } from "@/lib/supabase/kitchen-store
 
 function fakeClient(options: { staff?: boolean; ordersError?: boolean } = {}) {
   const ordersQuery = {
-    in: vi.fn(),
+    eq: vi.fn(),
     gte: vi.fn(),
     lt: vi.fn(),
   };
-  ordersQuery.in.mockReturnValue(ordersQuery);
+  ordersQuery.eq.mockReturnValue(ordersQuery);
   ordersQuery.gte.mockReturnValue(ordersQuery);
   ordersQuery.lt.mockResolvedValue(
     options.ordersError
@@ -74,15 +74,15 @@ describe("getKitchenTotals", () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  test("loads only verified and waiting orders from that Malaysian day", async () => {
+  test("loads verified orders only from that Malaysian day", async () => {
     const { client, ordersQuery } = fakeClient();
     const totals = await getKitchenTotals(client, "2026-12-05");
 
-    expect(ordersQuery.in).toHaveBeenCalledWith("payment_status", ["verified", "pending_review"]);
+    expect(ordersQuery.eq).toHaveBeenCalledWith("payment_status", "verified");
     expect(ordersQuery.gte).toHaveBeenCalledWith("created_at", "2026-12-04T16:00:00.000Z");
     expect(ordersQuery.lt).toHaveBeenCalledWith("created_at", "2026-12-05T16:00:00.000Z");
-    expect(totals?.batches[0]).toMatchObject({ label: "Lunch 1", verifiedOrders: 1 });
-    expect(totals?.batches[0].groups[0]).toMatchObject({ label: "Mains", items: [{ name: "Test Rice", verified: 2 }] });
+    expect(totals?.batches[0]).toMatchObject({ label: "Lunch 1 · 12:00 PM", verifiedOrders: 1 });
+    expect(totals?.batches[0].groups[0]).toMatchObject({ label: "Mains", items: [{ name: "Test Rice", quantity: 2 }] });
   });
 
   test("reports a load error when orders cannot be read", async () => {

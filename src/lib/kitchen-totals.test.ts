@@ -32,7 +32,7 @@ function order(
 }
 
 const quantities = (section: ReturnType<typeof buildKitchenTotals>["wholeDay"]) =>
-  section.groups.flatMap((group) => group.items.map((item) => [item.name, item.verified, item.waiting]));
+  section.groups.flatMap((group) => group.items.map((item) => [item.name, item.quantity]));
 
 describe("buildKitchenTotals", () => {
   test("adds up the same item across verified orders in a batch", () => {
@@ -42,13 +42,13 @@ describe("buildKitchenTotals", () => {
       menuInfo,
     );
     expect(quantities(totals.batches[0])).toEqual([
-      ["Test Rice", 5, 0],
-      ["Test Tea", 1, 0],
+      ["Test Rice", 5],
+      ["Test Tea", 1],
     ]);
     expect(totals.batches[0].verifiedOrders).toBe(2);
   });
 
-  test("counts Needs review separately and ignores Awaiting receipt and Rejected", () => {
+  test("includes only verified orders and excludes pending, awaiting receipt and rejected", () => {
     const totals = buildKitchenTotals(
       [
         order("lunch-1", "verified", [[1, 1]]),
@@ -59,12 +59,8 @@ describe("buildKitchenTotals", () => {
       batches,
       menuInfo,
     );
-    expect(quantities(totals.batches[0])).toEqual([
-      ["Test Rice", 1, 2],
-      ["Test Noodles", 0, 1],
-    ]);
+    expect(quantities(totals.batches[0])).toEqual([["Test Rice", 1]]);
     expect(totals.batches[0].verifiedOrders).toBe(1);
-    expect(totals.batches[0].waitingOrders).toBe(1);
   });
 
   test("keeps batches separate, in batch order, and totals the whole day", () => {
@@ -73,10 +69,15 @@ describe("buildKitchenTotals", () => {
       batches,
       menuInfo,
     );
-    expect(totals.batches.map((batch) => batch.label)).toEqual(["Lunch 1", "Lunch 2", "Dinner 1", "Dinner 2"]);
-    expect(quantities(totals.batches[0])).toEqual([["Test Rice", 2, 0]]);
-    expect(quantities(totals.batches[2])).toEqual([["Test Rice", 1, 0]]);
-    expect(quantities(totals.wholeDay)).toEqual([["Test Rice", 3, 0]]);
+    expect(totals.batches.map((batch) => batch.label)).toEqual([
+      "Lunch 1 · 12:00 PM",
+      "Lunch 2 · 2:00 PM",
+      "Dinner 1 · 6:00 PM",
+      "Dinner 2 · 8:00–10:00 PM",
+    ]);
+    expect(quantities(totals.batches[0])).toEqual([["Test Rice", 2]]);
+    expect(quantities(totals.batches[2])).toEqual([["Test Rice", 1]]);
+    expect(quantities(totals.wholeDay)).toEqual([["Test Rice", 3]]);
   });
 
   test("empty batches have no groups", () => {
