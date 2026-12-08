@@ -15,6 +15,7 @@ export function OrderTrackingTimeline({
 }) {
   const activeStage = getCustomerProgressStage(paymentStatus, fulfillmentStatus);
   const activeIndex = CUSTOMER_PROGRESS_STAGES.findIndex((stage) => stage.id === activeStage);
+  const isOrderComplete = activeStage === "received_by_customer";
 
   return (
     <section
@@ -31,8 +32,8 @@ export function OrderTrackingTimeline({
       </header>
       <ol aria-label="Order progress stages" className="space-y-3">
         {CUSTOMER_PROGRESS_STAGES.map((stage, index) => {
-          const isComplete = index < activeIndex;
           const isCurrent = index === activeIndex;
+          const isComplete = index < activeIndex || (isCurrent && isOrderComplete);
           return (
             <li
               key={stage.id}
@@ -54,11 +55,20 @@ export function OrderTrackingTimeline({
                 {isComplete ? "✓" : index + 1}
               </span>
               <span className={isCurrent ? "font-bold" : "font-medium"}>{stage.label}</span>
-              {isCurrent ? <span className="ml-auto text-xs font-semibold">Current</span> : null}
+              {isCurrent ? (
+                <span className="ml-auto text-xs font-semibold">
+                  {isOrderComplete ? "Completed" : "Current"}
+                </span>
+              ) : null}
             </li>
           );
         })}
       </ol>
+      {isOrderComplete ? (
+        <p className="mt-4 rounded-xl bg-[#edf5ef] px-3 py-2 text-sm text-[#143f31]">
+          Thanks for ordering from Keteng Plates. Enjoy your meal!
+        </p>
+      ) : null}
     </section>
   );
 }

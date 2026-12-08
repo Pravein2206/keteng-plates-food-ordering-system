@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { OrderTrackingTimeline } from "./OrderTrackingTimeline";
 
 describe("OrderTrackingTimeline", () => {
@@ -19,5 +19,25 @@ describe("OrderTrackingTimeline", () => {
     expect(screen.getByRole("list", { name: "Order progress stages" })).toBeDefined();
     expect(screen.getByText(`Payment status: ${paymentLabel}`)).toBeDefined();
     expect(screen.getByRole("listitem", { current: "step" }).textContent).toContain(active);
+  });
+
+  test("marks the final stage complete only after the customer receives the order", () => {
+    const completionMessage = "Thanks for ordering from Keteng Plates. Enjoy your meal!";
+    const { rerender } = render(
+      <OrderTrackingTimeline paymentStatus="verified" fulfillmentStatus="out_for_delivery" />,
+    );
+
+    expect(screen.getByText("Current")).toBeDefined();
+    expect(screen.queryByText("Completed")).toBeNull();
+    expect(screen.queryByText(completionMessage)).toBeNull();
+
+    rerender(<OrderTrackingTimeline paymentStatus="verified" fulfillmentStatus="received_by_customer" />);
+
+    const finalStage = within(screen.getByRole("listitem", { current: "step" }));
+    expect(finalStage.getByText("Received by Customer")).toBeDefined();
+    expect(finalStage.getByText("✓").classList.contains("bg-[#1d5b45]")).toBe(true);
+    expect(finalStage.getByText("Completed")).toBeDefined();
+    expect(screen.queryByText("Current")).toBeNull();
+    expect(screen.getByText(completionMessage)).toBeDefined();
   });
 });
