@@ -21,21 +21,25 @@ function formatTime(moment: number): string {
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-function SectionCard({ section, emptyText, highlight }: { section: KitchenSection; emptyText: string; highlight?: boolean }) {
+function SectionCard({ section, emptyText }: { section: KitchenSection; emptyText: string }) {
+  const isWholeDay = section.id === "whole-day";
+  const totalQuantity = section.groups.flatMap((group) => group.items).reduce((sum, item) => sum + item.quantity, 0);
+
   return (
     <section
       aria-labelledby={`kitchen-${section.id}`}
       className={`rounded-3xl border p-5 sm:p-6 ${
-        highlight ? "border-[#b9d8c3] bg-[#f0f8f2]" : "border-[#e6dfd3] bg-white"
+        isWholeDay ? "border-[#b9d8c3] bg-[#f0f8f2]" : "border-[#e6dfd3] bg-white"
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id={`kitchen-${section.id}`} className="text-xl font-bold text-[#143f31]">
           {section.label}
         </h2>
-        <p className="text-sm text-[#627269]">
-          {plural(section.verifiedOrders, "paid order")}
-        </p>
+        <div className="text-sm text-[#627269]">
+          <p>{plural(section.verifiedOrders, "paid order")}</p>
+          {isWholeDay ? <p>{plural(totalQuantity, "item")} to prepare</p> : null}
+        </div>
       </div>
 
       {section.groups.length === 0 ? (
@@ -193,7 +197,7 @@ export function KitchenTotalsView({
       ) : null}
 
       <div className="flex flex-col gap-5">
-        <SectionCard section={totals.wholeDay} emptyText="No paid orders on this day." highlight />
+        <SectionCard section={totals.wholeDay} emptyText="No paid orders on this day." />
         <div className="grid gap-5 md:grid-cols-2">
           {totals.batches.map((batch) => (
             <SectionCard key={batch.id} section={batch} emptyText={`No paid orders for ${batch.label} yet.`} />

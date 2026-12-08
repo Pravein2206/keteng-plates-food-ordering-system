@@ -15,13 +15,14 @@ describe("parseOrderId", () => {
 describe("getStaffOrders filters", () => {
   // A fake query builder that records every filter call.
   function staffClient() {
-    const result = { data: [], error: null };
+    const read = vi.fn<() => { data: unknown; error: { code: string; message: string } | null }>()
+      .mockReturnValue({ data: [], error: null });
     const query = {
       eq: vi.fn(() => query),
       gte: vi.fn(() => query),
       lt: vi.fn(() => query),
       order: vi.fn(() => query),
-      then: (resolve: (value: typeof result) => void) => resolve(result),
+      then: (resolve: (value: ReturnType<typeof read>) => void) => resolve(read()),
     };
     const select = vi.fn().mockReturnValue(query);
     const client = {
@@ -33,7 +34,7 @@ describe("getStaffOrders filters", () => {
       },
       from: vi.fn().mockReturnValue({ select }),
     } as unknown as SupabaseClient;
-    return { client, query, select };
+    return { client, query, select, read };
   }
 
   test("filters by payment status when one is given", async () => {
@@ -60,17 +61,38 @@ describe("getStaffOrders filters", () => {
     expect(query.eq).toHaveBeenCalledWith("payment_status", "verified");
     expect(query.order).toHaveBeenCalledWith("created_at", { ascending: false });
   });
+
+  test("keeps the same queue filters before migration 0009 is available", async () => {
+    const { client, query, select, read } = staffClient();
+    read.mockReturnValueOnce({ data: null, error: { code: "42703", message: "column orders.fulfillment_status does not exist" } });
+    read.mockReturnValueOnce({ data: [{ id: 4, payment_status: "verified" }], error: null });
+
+    await expect(getStaffOrders(client, { date: "2026-12-05", status: "verified" })).resolves.toEqual([
+      { id: 4, payment_status: "verified", fulfillment_status: null },
+    ]);
+    expect(select.mock.calls[0][0]).toContain("fulfillment_status");
+    expect(select.mock.calls[1][0]).not.toContain("fulfillment_status");
+    expect(query.gte).toHaveBeenNthCalledWith(2, "created_at", "2026-12-04T16:00:00.000Z");
+    expect(query.eq).toHaveBeenNthCalledWith(2, "payment_status", "verified");
+  });
 });
 
 describe("ordersFingerprint", () => {
-  const order = (id: number, payment_status: StaffOrder["payment_status"], customer_messaged_at: string | null = null) =>
-    ({ id, payment_status, reviewed_at: null, customer_messaged_at }) as StaffOrder;
+  const order = (
+    id: number,
+    payment_status: StaffOrder["payment_status"],
+    customer_messaged_at: string | null = null,
+    fulfillment_status: StaffOrder["fulfillment_status"] = "not_started",
+  ) => ({ id, payment_status, fulfillment_status, reviewed_at: null, customer_messaged_at }) as StaffOrder;
 
   test("changes when an order arrives or changes state, not otherwise", () => {
     const before = ordersFingerprint([order(1, "pending_review")]);
     expect(ordersFingerprint([order(1, "pending_review")])).toBe(before);
     expect(ordersFingerprint([order(2, "awaiting_receipt"), order(1, "pending_review")])).not.toBe(before);
     expect(ordersFingerprint([order(1, "verified")])).not.toBe(before);
+    expect(ordersFingerprint([order(1, "verified", null, "preparing")])).not.toBe(
+      ordersFingerprint([order(1, "verified")]),
+    );
     expect(ordersFingerprint([order(1, "pending_review", "2026-12-05T01:00:00Z")])).not.toBe(before);
   });
 

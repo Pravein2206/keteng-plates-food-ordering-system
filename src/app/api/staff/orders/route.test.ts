@@ -39,6 +39,7 @@ describe("GET /api/staff/orders", () => {
       {
         id: 4,
         payment_status: "verified",
+        fulfillment_status: "not_started",
         reviewed_at: null,
         customer_messaged_at: null,
         customer_full_name: "Test Name",
@@ -48,7 +49,7 @@ describe("GET /api/staff/orders", () => {
     const response = await get("?date=2026-12-05&status=verified");
     expect(getStaffOrders).toHaveBeenCalledWith({}, { date: "2026-12-05", status: "verified" });
     const text = await response.text();
-    expect(JSON.parse(text)).toEqual({ fingerprint: "4:verified::" });
+    expect(JSON.parse(text)).toEqual({ fingerprint: "4:verified:not_started::" });
     expect(text).not.toMatch(/Test Name|6012/);
   });
 

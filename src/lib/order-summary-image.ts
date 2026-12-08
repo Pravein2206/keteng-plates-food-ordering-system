@@ -1,6 +1,7 @@
 // "Save order details": draws a simple picture of the order summary that the
 // customer can keep in their photo gallery. No phone number or address on it.
 import { formatRinggit } from "./money";
+import { getPaymentTrackingLabel } from "./order-tracking";
 import type { SavedOrder } from "./pending-order";
 
 export type SummaryLine = { text: string; style: "title" | "reference" | "label" | "body" | "total" };
@@ -25,7 +26,7 @@ export function buildOrderSummaryLines(order: SavedOrder): SummaryLine[] {
     ...(order.paymentReference
       ? [{ text: `Payment reference: ${order.paymentReference}`, style: "body" as const }]
       : []),
-    { text: "Payment status: receipt sent, waiting for shop to check", style: "body" },
+    { text: `Payment status: ${getPaymentTrackingLabel(order.paymentStatus)}`, style: "body" },
   ];
 }
 

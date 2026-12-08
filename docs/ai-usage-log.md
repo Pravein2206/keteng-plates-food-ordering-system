@@ -684,3 +684,44 @@ changing the original US05 or US06 branches, applying migrations, or integrating
 
 ### Still uncertain / follow-ups
 - Run the production build in an environment configured with the project's Supabase public URL and publishable key.
+
+## 2026-12-08: US07 customer tracking and fulfillment
+
+**Agent:** Codex
+
+### Owner decisions
+
+- Use the official DuitNow QR and staff-only manual receipt verification for Sprint 2. Customers can
+  replace a rejected receipt. Automatic online payment is preferred for later work.
+- Show verified paid quantities by menu item and across the whole day. Use the confirmed delivery
+  times of 12 PM, 2 PM, 6 PM and 8–10 PM.
+- Show Waiting for Payment, Payment Confirmed, Preparing, Ready for Delivery, Out for Delivery and
+  Received by Customer. Show Payment Under Review and Payment Rejected when applicable. Restaurant
+  staff record the delivery updates they receive from riders.
+
+### Work completed
+
+- Continued the unfinished US07 work without resetting the branch. Fixed the homepage crash when a
+  saved order was present and made `/payment` distinguish saved order details from confirmed status.
+- Preserved secure receipt replacement and the staff payment queue for a database at migration 0008.
+  The whole-day kitchen card now shows the total quantity alongside its per-item quantities.
+- Updated migration 0009 so PostgreSQL enforces ordered, staff-only fulfillment and blocks payment
+  undo after preparation begins. Kept the customer lookup scoped to the token holder and documented
+  its response fields and rollout dependencies. The migration remains pending an approved database test.
+
+### Future work recorded from the owner
+
+- An order confirmation summary and a warning for unusually large quantities.
+- Real food photographs.
+- Configurable delivery cutoffs and maximum batch capacities.
+- Daily sales reports, rider assignment, menu management and support for 100–200 orders daily.
+- Separate rider accounts and GPS are outside Sprint 2.
+
+### Validation
+
+- Full Vitest suite passed with 346 tests in 47 files. All 13 failures from the initial review were resolved.
+- ESLint, Next.js route type generation, standalone TypeScript and `git diff --check` passed.
+- Checks used Node 26.13.1, the runtime available in this workspace. The project targets Node 24.
+- The standard production build stopped when it could not reach Google Fonts. An offline production
+  build passed with the bundled Geist font and placeholder Supabase settings supplied to the build
+  process. These checks used mocks or fixtures for Supabase. Migration 0009 was not applied.

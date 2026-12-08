@@ -121,7 +121,7 @@ Then test end to end with **fake data only** (a made-up name and a screenshot of
 
 1. Place an order. The reference looks like `KP-7HQ4-K9MX-2RTD` and you land on `/payment`.
 2. Reload the page: you return to the upload step.
-3. Upload the screenshot with a made-up payment reference. You see "Receipt received".
+3. Upload the screenshot with a made-up payment reference. You see **Payment Under Review**.
 4. Sign in as staff: the order shows **Needs review**. Open **View receipt**.
 5. Reject with "Wrong amount" using **Reject and message customer**: WhatsApp opens with the
    message, and the card shows "Customer messaged on WhatsApp" with the time. Then **Undo** and
@@ -145,7 +145,8 @@ an Awaiting receipt order shows an error (the rest of the app still works).
 It lets "Rejected" exist without a receipt, adds three reasons (No payment received in time,
 Delivery time has passed, Customer asked to cancel) and updates `review_payment`: Reject is allowed
 from Awaiting receipt with those reasons (or Other), and Undo sends such an order back to Awaiting
-receipt. Guests still cannot upload a receipt to a rejected order.
+receipt. An order rejected before a receipt was uploaded cannot accept a receipt while rejected.
+Migration 0008 lets the original customer replace a receipt rejected during payment review.
 
 **Test it:** run `supabase/dev/sample-orders.sql`, then on an Awaiting receipt order press Reject,
 pick "No payment received in time" and "Reject without message". The card turns red. Press Undo and
@@ -214,6 +215,43 @@ refresh the customer page, upload a corrected receipt, and confirm it returns to
 Also test that a stored digest alone, an invalid token, a different customer's token, and a legacy
 order without a token cannot access the order. Verify that only staff can read private receipts or
 verify payment. Do not use a service-role key.
+
+### US07 customer order tracking and fulfillment (migration 0009)
+
+Migration 0009 has been prepared locally. Schedule database testing and rollout separately. Apply
+`supabase/migrations/0009_order_tracking.sql` once after migrations 0005 (payment review), 0006
+(customer messaging), 0007 (unpaid-order rejection) and 0008 (secure guest payment and receipt
+replacement). For full US07 availability, apply 0009 before releasing tracking. While a database
+is still at 0008, the app uses the existing token-protected payment lookup and staff payment queue.
+The timeline and fulfillment actions become available when the new function and column are available.
+
+Migration 0009 preserves existing orders and payments and initializes fulfillment to `not_started`.
+The staff-only `advance_order_fulfillment` function locks the order before updating it. A PostgreSQL
+trigger requires verified payment and enforces Preparing → Ready for Delivery → Out for Delivery →
+Received by Customer. It records the staff account and time of the latest change. Repeating the
+current stage leaves the metadata intact. A separate trigger blocks payment undo once preparation
+begins. Staff update order progress on the Orders dashboard and record delivery updates reported by
+riders.
+
+The `get_customer_order_tracking` function requires the reference and the original US05 token in
+the RPC body. PostgreSQL hashes the token for comparison. Keep tokens out of URLs and logs. The
+response contains payment and fulfillment statuses, the customer-facing rejection reason when
+applicable, and receipt upload eligibility. The typed reason for **Other** is customer-facing.
+Receipt files, payment references, optional staff notes and customer contact and delivery details
+stay outside the response. The QR payment and private receipt upload continue through US05.
+
+**After approval, verify in a non-production project with synthetic orders.**
+
+1. Verify the menu link and `/payment` on the same phone. Check valid and mismatched tokens, a stored
+   digest supplied as a token, and an older saved order without a token. Inspect the response for
+   customer and receipt privacy.
+2. Upload and reject a receipt, then upload a corrected receipt. Verify that only staff can view
+   receipts or confirm payment, and that the kitchen sums verified orders by menu item and batch
+   at 12 PM, 2 PM, 6 PM and 8–10 PM and for the whole day.
+3. Verify that unpaid, under-review and rejected orders cannot enter preparation. Advance a verified
+   order through each stage and refresh the customer timeline. Test duplicate, skipped, reverse and
+   post-receipt transitions. Confirm that a non-staff caller cannot advance fulfillment and that
+   payment undo succeeds before preparation and fails after it starts.
 
 ## Good to know
 

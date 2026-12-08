@@ -9,12 +9,14 @@ import { getBrowserStorage } from "@/lib/cart-storage";
 import { formatRinggit } from "@/lib/money";
 import { saveOrderSummaryImage, type SaveResult } from "@/lib/order-summary-image";
 import { checkPaymentReference, describeRejection } from "@/lib/payment-receipt";
-import { saveOrder, type SavedOrder } from "@/lib/pending-order";
+import { getPaymentTrackingLabel } from "@/lib/order-tracking";
+import { loadSavedOrder, saveOrder, type SavedOrder } from "@/lib/pending-order";
 import { prepareReceipt } from "@/lib/receipt-image";
 import { createClient } from "@/lib/supabase/client";
-import { getCustomerPaymentStatus } from "@/lib/supabase/customer-payment-store";
+import { getCustomerOrderTracking, type CustomerOrderTracking } from "@/lib/supabase/customer-order-tracking-store";
 import { ReceiptUploadError, uploadPaymentReceipt } from "@/lib/supabase/receipt-store";
 import { OrderReferenceCard } from "./OrderReferenceCard";
+import { OrderTrackingTimeline } from "./OrderTrackingTimeline";
 
 const inputClass =
   "mt-2 min-h-12 w-full rounded-xl border border-[#d8d0c3] bg-[#fffdf9] px-4 text-base text-[#18352b] outline-none placeholder:text-[#9a9f99] focus:border-[#1d5b45] focus:ring-4 focus:ring-[#1d5b45]/10";
@@ -28,88 +30,87 @@ const saveMessages: Record<SaveResult, string> = {
 
 type FieldErrors = { file?: string; paymentReference?: string };
 
+type TrackingState =
+  | { kind: "loading" }
+  | { kind: "confirmed"; status: CustomerOrderTracking }
+  | { kind: "unavailable"; message: string };
+
 export function PaymentStep({
-  order: initialOrder,
+  order,
   savedOnPhone,
 }: {
   order: SavedOrder;
   savedOnPhone: boolean;
 }) {
-  const [order, setOrder] = useState(initialOrder);
   const [file, setFile] = useState<File | null>(null);
-  const [paymentReference, setPaymentReference] = useState(initialOrder.paymentReference ?? "");
+  const [paymentReference, setPaymentReference] = useState(order.paymentReference ?? "");
+  const [attachedPaymentReference, setAttachedPaymentReference] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [uploadError, setUploadError] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   // The file reached storage but was not attached yet; a retry reuses it.
   const [uploadedReceipt, setUploadedReceipt] = useState<{ path: string; uploadGrantId: string } | null>(null);
   const [saveResult, setSaveResult] = useState<SaveResult | null>(null);
-  const [paymentStatusError, setPaymentStatusError] = useState(
-    initialOrder.customerAccessToken
-      ? ""
-      : "This order was placed before secure customer access was added. Contact the shop for help; the order reference alone cannot authorize receipt uploads.",
+  const [tracking, setTracking] = useState<TrackingState>(
+    order.customerAccessToken
+      ? { kind: "loading" }
+      : {
+          kind: "unavailable",
+          message: "This order predates secure customer access. Contact the shop for help with tracking or receipt uploads.",
+        },
   );
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [hasAuthorizedStatus, setHasAuthorizedStatus] = useState(false);
-  const [receiptUploadAllowed, setReceiptUploadAllowed] = useState(false);
+  const confirmed = tracking.kind === "confirmed" ? tracking.status : null;
+  const isRefreshing = tracking.kind === "loading";
+  const savedPaymentReference = attachedPaymentReference ?? order.paymentReference;
 
-  const refreshPaymentStatus = useCallback(async () => {
+  const refreshOrderStatus = useCallback(async () => {
     if (!order.customerAccessToken) return;
 
-    setIsRefreshing(true);
+    setTracking({ kind: "loading" });
     try {
-      const latest = await getCustomerPaymentStatus(
+      const latest = await getCustomerOrderTracking(
         createClient(),
         order.reference,
         order.customerAccessToken,
       );
       if (!latest) {
-        setPaymentStatusError(
-          "We could not confirm access to this order on this phone. Please check the saved order or contact the shop.",
-        );
-        setHasAuthorizedStatus(false);
-        setReceiptUploadAllowed(false);
+        setTracking({
+          kind: "unavailable",
+          message: "We could not confirm access to this order on this phone. Contact the shop for help.",
+        });
         return;
       }
-
-      setOrder((current) => {
-        if (
-          current.paymentStatus === latest.paymentStatus &&
-          current.rejectionReason === latest.rejectionReason &&
-          current.rejectionNote === latest.rejectionNote
-        ) {
-          return current;
-        }
-        return {
-          ...current,
-          paymentStatus: latest.paymentStatus,
-          rejectionReason: latest.rejectionReason,
-          rejectionNote: latest.rejectionNote,
-        };
-      });
-      setHasAuthorizedStatus(true);
-      setReceiptUploadAllowed(latest.canUploadReceipt);
-      setPaymentStatusError("");
+      setTracking({ kind: "confirmed", status: latest });
     } catch {
-      setPaymentStatusError("Could not refresh payment status. Check your connection and try again.");
-      setHasAuthorizedStatus(false);
-      setReceiptUploadAllowed(false);
-    } finally {
-      setIsRefreshing(false);
+      setTracking({
+        kind: "unavailable",
+        message: "Could not refresh order progress. Check your connection and try again.",
+      });
     }
   }, [order.customerAccessToken, order.reference]);
 
   useEffect(() => {
     if (!order.customerAccessToken) return;
     const timeoutId = window.setTimeout(() => {
-      void refreshPaymentStatus();
+      void refreshOrderStatus();
     }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, [order.customerAccessToken, refreshPaymentStatus]);
+  }, [order.customerAccessToken, refreshOrderStatus]);
 
   useEffect(() => {
-    if (hasAuthorizedStatus) saveOrder(getBrowserStorage(), order);
-  }, [hasAuthorizedStatus, order]);
+    if (!confirmed) return;
+    const storage = getBrowserStorage();
+    const saved = loadSavedOrder(storage);
+    if (saved && (saved.reference !== order.reference || saved.customerAccessToken !== order.customerAccessToken)) return;
+    if (savedOnPhone && !saved) return;
+    saveOrder(storage, {
+      ...(saved ?? order),
+      paymentReference: attachedPaymentReference ?? saved?.paymentReference ?? order.paymentReference,
+      paymentStatus: confirmed.paymentStatus,
+      rejectionReason: confirmed.rejectionReason,
+      rejectionNote: confirmed.rejectionNote,
+    });
+  }, [attachedPaymentReference, confirmed, order, savedOnPhone]);
 
   const handleUpload = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -122,7 +123,7 @@ export function PaymentStep({
     if (!referenceCheck.ok) errors.paymentReference = referenceCheck.error;
     setFieldErrors(errors);
     if (errors.file || !referenceCheck.ok) return;
-    if (!order.customerAccessToken || !hasAuthorizedStatus || !receiptUploadAllowed) {
+    if (!order.customerAccessToken || !confirmed?.canUploadReceipt) {
       setUploadError("Refresh payment status before uploading a receipt.");
       return;
     }
@@ -149,24 +150,30 @@ export function PaymentStep({
         };
       }
 
-      await uploadPaymentReceipt(createClient(), {
+      const result = await uploadPaymentReceipt(createClient(), {
         orderReference: order.reference,
         paymentReference: referenceCheck.value,
         customerAccessToken: order.customerAccessToken,
         receipt,
       });
 
-      const updated: SavedOrder = {
-        ...order,
-        paymentStatus: "pending_review",
-        paymentReference: referenceCheck.value,
-        rejectionReason: null,
-        rejectionNote: null,
-      };
-      saveOrder(getBrowserStorage(), updated);
-      setOrder(updated);
-      setReceiptUploadAllowed(false);
+      setFile(null);
       setUploadedReceipt(null);
+      if (result === "status_changed") {
+        await refreshOrderStatus();
+      } else {
+        setAttachedPaymentReference(referenceCheck.value);
+        setTracking({
+          kind: "confirmed",
+          status: {
+            paymentStatus: "pending_review",
+            fulfillmentStatus: confirmed.fulfillmentStatus,
+            rejectionReason: null,
+            rejectionNote: null,
+            canUploadReceipt: false,
+          },
+        });
+      }
     } catch (error) {
       if (error instanceof ReceiptUploadError) {
         setUploadedReceipt(
@@ -184,51 +191,47 @@ export function PaymentStep({
   };
 
   const handleSave = async () => {
-    setSaveResult(await saveOrderSummaryImage(order));
+    if (!confirmed) return;
+    setSaveResult(await saveOrderSummaryImage({
+      ...order,
+      paymentReference: savedPaymentReference,
+      paymentStatus: confirmed.paymentStatus,
+    }));
   };
 
-  const canShowUploadForm = hasAuthorizedStatus && receiptUploadAllowed;
-  const payStepIsVisible = order.paymentStatus === "awaiting_receipt" || order.paymentStatus === "rejected";
-  const titleByStatus = {
-    awaiting_receipt: "Now pay for your order",
-    pending_review: "Receipt received",
-    verified: "Payment verified",
-    rejected: "Receipt needs correction",
-  } as const;
+  const paymentStatus = confirmed?.paymentStatus;
+  const canShowUploadForm = confirmed?.canUploadReceipt === true;
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-10">
       <section
         role="status"
         className={`rounded-3xl border p-5 sm:p-6 ${
-          order.paymentStatus === "rejected"
+          paymentStatus === "rejected"
             ? "border-[#efc8b7] bg-[#fff0e5] text-[#8b3f22]"
-            : order.paymentStatus === "verified"
+            : paymentStatus === "verified"
               ? "border-[#b9d8c3] bg-[#edf5ef] text-[#143f31]"
-              : order.paymentStatus === "pending_review"
+              : paymentStatus === "pending_review"
                 ? "border-[#f1d0a6] bg-[#fff8e9] text-[#875a16]"
                 : "border-[#e6dfd3] bg-white text-[#143f31]"
         }`}
       >
         <p className="text-sm font-bold text-brand-orange">Order {order.reference}</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">{titleByStatus[order.paymentStatus]}</h1>
-        {order.paymentStatus === "awaiting_receipt" ? (
-          <p className="mt-2 text-sm">
-            Your order is saved on this phone. Pay using your banking or e-wallet app, then upload the receipt below.
-          </p>
-        ) : null}
-        {order.paymentStatus === "pending_review" ? (
+        <h1 className="mt-1 text-2xl font-bold tracking-tight">
+          {paymentStatus ? getPaymentTrackingLabel(paymentStatus) : "Order status"}
+        </h1>
+        {paymentStatus === "pending_review" ? (
           <p className="mt-2 text-sm">
             A staff member will check your payment. It has not been automatically verified.
           </p>
         ) : null}
-        {order.paymentStatus === "verified" ? (
+        {paymentStatus === "verified" ? (
           <p className="mt-2 text-sm">A staff member has checked and verified your payment.</p>
         ) : null}
-        {order.paymentStatus === "rejected" ? (
+        {confirmed?.paymentStatus === "rejected" ? (
           <p className="mt-2 text-sm">
-            {order.rejectionReason
-              ? `Reason: ${describeRejection(order.rejectionReason, order.rejectionNote)}.`
+            {confirmed.rejectionReason
+              ? `Reason: ${describeRejection(confirmed.rejectionReason, confirmed.rejectionNote)}.`
               : "Please check the rejection details with the shop."}{" "}
             {canShowUploadForm ? "Upload a corrected receipt for staff to review again." : ""}
           </p>
@@ -243,34 +246,41 @@ export function PaymentStep({
           </p>
         ) : null}
 
-        {order.paymentReference ? (
-          <p className="text-sm text-[#627269]">
-            Payment reference: <span className="font-semibold text-[#143f31]">{order.paymentReference}</span>
-          </p>
-        ) : null}
-
         <section className="rounded-2xl border border-[#d8d0c3] bg-white p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-[#627269]">
-              {isRefreshing ? "Checking the latest payment status…" : "Payment status is checked by the shop."}
+            <p role="status" className="text-sm text-[#627269]">
+              {isRefreshing && "Checking the latest order status…"}
+              {confirmed && (confirmed.fulfillmentStatus === null
+                ? "Payment status confirmed. Delivery tracking is unavailable."
+                : "Order progress confirmed by the shop.")}
+              {tracking.kind === "unavailable" && "Current status is unavailable."}
             </p>
-            <button
-              type="button"
-              onClick={() => void refreshPaymentStatus()}
-              disabled={isRefreshing || !order.customerAccessToken}
-              className="min-h-11 rounded-xl border border-[#1d5b45] px-4 font-semibold text-[#1d5b45] hover:bg-[#edf5ef] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isRefreshing ? "Refreshing…" : "Refresh payment status"}
-            </button>
+            {order.customerAccessToken ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setFile(null);
+                  void refreshOrderStatus();
+                }}
+                disabled={isRefreshing || isUploading}
+                className="min-h-11 rounded-xl border border-[#1d5b45] px-4 font-semibold text-[#1d5b45] hover:bg-[#edf5ef] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isRefreshing ? "Refreshing…" : "Refresh order status"}
+              </button>
+            ) : null}
           </div>
-          {paymentStatusError ? (
+          {tracking.kind === "unavailable" ? (
             <p role="alert" className="mt-3 text-sm text-[#8b3f22]">
-              {paymentStatusError}
+              {tracking.message}
             </p>
           ) : null}
         </section>
 
-        {payStepIsVisible ? (
+        {confirmed?.fulfillmentStatus ? (
+          <OrderTrackingTimeline paymentStatus={confirmed.paymentStatus} fulfillmentStatus={confirmed.fulfillmentStatus} />
+        ) : null}
+
+        {canShowUploadForm ? (
           <section className="rounded-3xl border border-[#e6dfd3] bg-white p-5 sm:p-6">
             <h2 className="text-xl font-bold text-[#143f31]">1. Pay</h2>
             <div className="mt-3 flex items-baseline justify-between gap-3">
@@ -309,7 +319,7 @@ export function PaymentStep({
             className="rounded-3xl border border-[#e6dfd3] bg-white p-5 sm:p-6"
           >
             <h2 className="text-xl font-bold text-[#143f31]">
-              2. {order.paymentStatus === "rejected" ? "Upload a corrected receipt" : "Upload your receipt"}
+              2. {paymentStatus === "rejected" ? "Upload a corrected receipt" : "Upload your receipt"}
             </h2>
 
             <div className="mt-4">
@@ -388,22 +398,20 @@ export function PaymentStep({
                 ? "Uploading receipt…"
                 : uploadError
                   ? "Try again"
-                  : order.paymentStatus === "rejected"
+                   : paymentStatus === "rejected"
                     ? "Upload corrected receipt"
                     : "Upload receipt"}
             </button>
           </form>
         ) : null}
 
-        {hasAuthorizedStatus &&
-        order.paymentStatus === "rejected" &&
-        !receiptUploadAllowed ? (
+        {paymentStatus === "rejected" && !canShowUploadForm ? (
           <p role="status" className="rounded-xl border border-[#f1d0a6] bg-[#fff8e9] p-3 text-sm text-[#875a16]">
             This order cannot accept a replacement receipt. Please contact the shop with your order reference.
           </p>
         ) : null}
 
-        {order.paymentStatus !== "awaiting_receipt" ? (
+        {paymentStatus && paymentStatus !== "awaiting_receipt" ? (
           <div className="flex flex-col gap-3">
             <button
               type="button"
@@ -427,7 +435,14 @@ export function PaymentStep({
         ) : null}
 
         <section className="rounded-3xl border border-[#e6dfd3] bg-white p-5 text-sm sm:p-6">
-          <h2 className="font-semibold text-[#143f31]">Your order</h2>
+          <h2 className="font-semibold text-[#143f31]">
+            {savedOnPhone ? "Order details saved on this phone" : "Your order details"}
+          </h2>
+          {savedPaymentReference ? (
+            <p className="mt-2 text-[#627269]">
+              Payment reference: <span className="font-semibold text-[#143f31]">{savedPaymentReference}</span>
+            </p>
+          ) : null}
           <ul className="mt-2 flex flex-col gap-1">
             {order.items.map((item) => (
               <li key={item.name} className="flex justify-between gap-3">

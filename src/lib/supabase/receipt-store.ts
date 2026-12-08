@@ -18,6 +18,7 @@ export class ReceiptUploadError extends Error {
 }
 
 const GENERIC_ERROR = "We could not upload your receipt. Check your connection and try again.";
+const UPLOAD_UNAVAILABLE = "Receipt upload is not available";
 const UPLOAD_LIMIT_ERROR =
   "For security, up to 5 receipt upload attempts are allowed per order every 24 hours. Please contact the shop if you need help.";
 
@@ -32,7 +33,7 @@ export async function uploadPaymentReceipt(
       | { file: Blob; contentType: string; extension: string }
       | { existingPath: string; uploadGrantId: string };
   },
-): Promise<"attached" | "already_received"> {
+): Promise<"attached" | "status_changed"> {
   if (!isCustomerAccessToken(input.customerAccessToken)) {
     throw new ReceiptUploadError(GENERIC_ERROR);
   }
@@ -53,6 +54,7 @@ export async function uploadPaymentReceipt(
     if (grantError?.message === "Receipt upload limit reached") {
       throw new ReceiptUploadError(UPLOAD_LIMIT_ERROR);
     }
+    if (grantError?.message === UPLOAD_UNAVAILABLE) return "status_changed";
     if (grantError || typeof grantData !== "string" || !/^[0-9a-f-]{36}$/i.test(grantData)) {
       throw new ReceiptUploadError(GENERIC_ERROR);
     }
@@ -75,8 +77,10 @@ export async function uploadPaymentReceipt(
     p_payment_reference: input.paymentReference,
   });
   if (error) {
-    // Another tab may already have attached this same receipt.
-    if (error.message === "Receipt already received") return "already_received";
+    // Another tab or staff action may have changed whether the order accepts a receipt.
+    if (error.message === UPLOAD_UNAVAILABLE || error.message === "Receipt already received") {
+      return "status_changed";
+    }
     throw new ReceiptUploadError(GENERIC_ERROR, path, uploadGrantId);
   }
   return "attached";

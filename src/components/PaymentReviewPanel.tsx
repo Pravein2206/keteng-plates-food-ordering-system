@@ -16,6 +16,7 @@ import {
   type RejectionReason,
   type ReviewRequest,
 } from "@/lib/payment-receipt";
+import type { FulfillmentStatus } from "@/lib/order-tracking";
 import {
   buildOrderCancelledMessage,
   buildPaymentRejectedMessage,
@@ -30,6 +31,7 @@ export type PaymentReviewOrder = {
   totalSen: number;
   phoneNumber: string;
   paymentStatus: PaymentStatus;
+  fulfillmentStatus: FulfillmentStatus | null;
   paymentReference: string | null;
   rejectionReason: RejectionReason | null;
   rejectionNote: string | null;
@@ -57,7 +59,10 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const actions = getAllowedReviewActions(order.paymentStatus);
+  const hasStartedFulfillment = order.fulfillmentStatus !== null && order.fulfillmentStatus !== "not_started";
+  const actions = getAllowedReviewActions(order.paymentStatus).filter(
+    (action) => !(action === "undo" && order.paymentStatus === "verified" && hasStartedFulfillment),
+  );
   // Every uploaded receipt comes with a payment reference, so this tells us if there was one.
   const hasReceipt = order.paymentReference !== null;
   const buildMessage = hasReceipt ? buildPaymentRejectedMessage : buildOrderCancelledMessage;
@@ -295,7 +300,7 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
             />
             <p className="text-xs text-[#627269]">
               {reason === "other"
-                ? "This reason is included in the WhatsApp message to the customer."
+                ? "The customer can see this reason in their order status and WhatsApp message."
                 : "Notes are for staff only."}
             </p>
           </div>

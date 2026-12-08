@@ -125,8 +125,17 @@ describe("uploadPaymentReceipt", () => {
     });
   });
 
-  test("treats a duplicate attach as already received", async () => {
-    const { client } = fakeClient({ attachError: "Receipt already received" });
-    await expect(uploadPaymentReceipt(client, input)).resolves.toBe("already_received");
+  test("reports changed payment status before uploading when the order is no longer eligible", async () => {
+    const { client, upload } = fakeClient({ grantError: "Receipt upload is not available" });
+    await expect(uploadPaymentReceipt(client, input)).resolves.toBe("status_changed");
+    expect(upload).not.toHaveBeenCalled();
   });
+
+  test.each(["Receipt already received", "Receipt upload is not available"])(
+    "reports changed payment status when attaching returns %s",
+    async (attachError) => {
+      const { client } = fakeClient({ attachError });
+      await expect(uploadPaymentReceipt(client, input)).resolves.toBe("status_changed");
+    },
+  );
 });

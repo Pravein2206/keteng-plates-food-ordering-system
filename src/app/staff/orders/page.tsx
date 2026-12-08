@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PaymentReviewPanel } from "@/components/PaymentReviewPanel";
+import { OrderFulfillmentPanel } from "@/components/OrderFulfillmentPanel";
 import { StaffOrdersToolbar } from "@/components/StaffOrdersToolbar";
 import { staffOrdersHref } from "@/lib/staff-orders-href";
 import { isDateString, malaysiaDateOf } from "@/lib/malaysia-day";
@@ -136,6 +137,13 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                     </li>
                   ))}
                 </ul>
+                {order.fulfillment_status ? (
+                  <OrderFulfillmentPanel
+                    orderId={order.id}
+                    paymentStatus={order.payment_status}
+                    fulfillmentStatus={order.fulfillment_status}
+                  />
+                ) : null}
                 <PaymentReviewPanel
                   order={{
                     id: order.id,
@@ -143,6 +151,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                     totalSen: order.total_sen,
                     phoneNumber: order.phone_number,
                     paymentStatus: order.payment_status,
+                    fulfillmentStatus: order.fulfillment_status,
                     paymentReference: order.payment_reference,
                     rejectionReason: order.rejection_reason,
                     rejectionNote: order.rejection_note,

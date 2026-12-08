@@ -7,10 +7,10 @@ import { PaymentStep } from "./PaymentStep";
 import { SavedOrderPayment } from "./SavedOrderPayment";
 
 const uploadPaymentReceipt = vi.fn();
-const getCustomerPaymentStatus = vi.fn();
+const getCustomerOrderTracking = vi.fn();
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
-vi.mock("@/lib/supabase/customer-payment-store", () => ({
-  getCustomerPaymentStatus: (...args: unknown[]) => getCustomerPaymentStatus(...args),
+vi.mock("@/lib/supabase/customer-order-tracking-store", () => ({
+  getCustomerOrderTracking: (...args: unknown[]) => getCustomerOrderTracking(...args),
 }));
 vi.mock("@/lib/supabase/receipt-store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/supabase/receipt-store")>()),
@@ -40,8 +40,9 @@ function fillForm(file: File | null, paymentReference: string) {
 beforeEach(() => {
   localStorage.clear();
   uploadPaymentReceipt.mockReset();
-  getCustomerPaymentStatus.mockReset().mockResolvedValue({
+  getCustomerOrderTracking.mockReset().mockResolvedValue({
     paymentStatus: "awaiting_receipt",
+    fulfillmentStatus: "not_started",
     rejectionReason: null,
     rejectionNote: null,
     canUploadReceipt: true,
@@ -49,10 +50,11 @@ beforeEach(() => {
 });
 
 describe("PaymentStep", () => {
-  test("shows the reference, amount, official QR and manual payment instructions", () => {
+  test("shows the reference and, after status is confirmed, the amount, official QR and payment instructions", async () => {
     render(<PaymentStep order={order} savedOnPhone />);
     expect(screen.getByText("KP-TEST-2345-ABCD")).toBeDefined();
     expect(screen.getByRole("button", { name: "Copy" })).toBeDefined();
+    await screen.findByRole("heading", { name: "Waiting for Receipt" });
     expect(screen.getByText("Amount to pay").nextElementSibling?.textContent).toBe("RM17.00");
     expect(
       screen.getByRole("img", { name: "Official DuitNow QR code for Bonda Keteng Enterprise" }).getAttribute("src"),
@@ -116,7 +118,7 @@ describe("PaymentStep", () => {
     expect(uploadPaymentReceipt).not.toHaveBeenCalled();
   });
 
-  test("uploads, then shows Receipt received and Save order details", async () => {
+  test("uploads, then shows Payment Under Review and Save order details", async () => {
     saveOrder(localStorage, order);
     uploadPaymentReceipt.mockResolvedValue("attached");
     render(<PaymentStep order={order} savedOnPhone />);
@@ -133,7 +135,7 @@ describe("PaymentStep", () => {
       customerAccessToken: order.customerAccessToken,
       receipt: { contentType: "image/png", extension: "png" },
     });
-    expect(screen.getByRole("heading", { name: "Receipt received" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Payment Under Review" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Save order details" })).toBeDefined();
     expect(loadSavedOrder(localStorage)).toMatchObject({
       paymentStatus: "pending_review",
@@ -166,26 +168,24 @@ describe("PaymentStep", () => {
       existingPath: "KP-TEST-2345-ABCD/9a7c7f5e-7369-4c3b-8d3c-6cb2f786d2ef/a.png",
       uploadGrantId: "9a7c7f5e-7369-4c3b-8d3c-6cb2f786d2ef",
     });
-    expect(screen.getByRole("heading", { name: "Receipt received" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Payment Under Review" })).toBeDefined();
   });
 
   test("refreshes a rejected status and allows a corrected receipt upload", async () => {
-    getCustomerPaymentStatus.mockResolvedValueOnce({
+    getCustomerOrderTracking.mockResolvedValueOnce({
       paymentStatus: "rejected",
+      fulfillmentStatus: "not_started",
       rejectionReason: "wrong_amount",
       rejectionNote: null,
       canUploadReceipt: true,
     });
     uploadPaymentReceipt.mockResolvedValue("attached");
-    render(
-      <PaymentStep
-        order={{ ...order, paymentStatus: "pending_review", paymentReference: "BANK1234" }}
-        savedOnPhone
-      />,
-    );
+    const savedOrder = { ...order, paymentStatus: "pending_review", paymentReference: "BANK1234" } as const;
+    saveOrder(localStorage, savedOrder);
+    render(<PaymentStep order={savedOrder} savedOnPhone />);
 
     expect(await screen.findByText(/Reason: Wrong amount/)).toBeDefined();
-    expect(getCustomerPaymentStatus).toHaveBeenCalledWith(
+    expect(getCustomerOrderTracking).toHaveBeenCalledWith(
       expect.anything(),
       "KP-TEST-2345-ABCD",
       order.customerAccessToken,
@@ -195,7 +195,7 @@ describe("PaymentStep", () => {
       fireEvent.click(screen.getByRole("button", { name: "Upload corrected receipt" }));
     });
 
-    expect(screen.getByRole("heading", { name: "Receipt received" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Payment Under Review" })).toBeDefined();
     expect(uploadPaymentReceipt).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -211,28 +211,134 @@ describe("PaymentStep", () => {
   });
 
   test("shows verified status from the database and does not offer another upload", async () => {
-    getCustomerPaymentStatus.mockResolvedValueOnce({
+    getCustomerOrderTracking.mockResolvedValueOnce({
       paymentStatus: "verified",
+      fulfillmentStatus: "not_started",
       rejectionReason: null,
       rejectionNote: null,
       canUploadReceipt: false,
     });
     render(<PaymentStep order={order} savedOnPhone />);
 
-    expect(await screen.findByRole("heading", { name: "Payment verified" })).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "Payment Confirmed" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Order progress" })).toBeDefined();
+    expect(screen.getByText("Payment Confirmed", { selector: "li span" })).toBeDefined();
     expect(screen.queryByLabelText(/Receipt \(photo/)).toBeNull();
     expect(screen.getByText(/A staff member has checked and verified/)).toBeDefined();
+  });
+
+  test("keeps corrected receipt upload available when only payment status can be confirmed", async () => {
+    getCustomerOrderTracking.mockResolvedValueOnce({
+      paymentStatus: "rejected",
+      fulfillmentStatus: null,
+      rejectionReason: "wrong_amount",
+      rejectionNote: null,
+      canUploadReceipt: true,
+    });
+    render(<PaymentStep order={order} savedOnPhone />);
+
+    expect(await screen.findByRole("button", { name: "Upload corrected receipt" })).toBeDefined();
+    expect(screen.getByText("Payment status confirmed. Delivery tracking is unavailable.")).toBeDefined();
+    expect(screen.queryByRole("list", { name: "Order progress stages" })).toBeNull();
+  });
+
+  test("does not prompt another payment or upload after an unpaid order is rejected", async () => {
+    getCustomerOrderTracking.mockResolvedValueOnce({
+      paymentStatus: "rejected",
+      fulfillmentStatus: "not_started",
+      rejectionReason: null,
+      rejectionNote: null,
+      canUploadReceipt: false,
+    });
+    render(<PaymentStep order={order} savedOnPhone />);
+
+    expect(await screen.findByRole("heading", { name: "Payment Rejected" })).toBeDefined();
+    expect(screen.queryByRole("img", { name: /DuitNow QR/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Upload/ })).toBeNull();
   });
 
   test("keeps a legacy order but does not permit reference-only receipt uploads", async () => {
     render(<PaymentStep order={{ ...order, customerAccessToken: null }} savedOnPhone />);
 
-    expect((await screen.findByRole("alert")).textContent).toMatch(
-      /before secure customer access was added.*reference alone cannot authorize receipt uploads/,
-    );
+    expect((await screen.findByRole("alert")).textContent).toMatch(/predates secure customer access/);
     expect(screen.queryByLabelText(/Receipt \(photo/)).toBeNull();
-    expect(getCustomerPaymentStatus).not.toHaveBeenCalled();
+    expect(getCustomerOrderTracking).not.toHaveBeenCalled();
     expect(uploadPaymentReceipt).not.toHaveBeenCalled();
+  });
+
+  test("keeps saved details separate during loading and errors, then shows the confirmed stage after retry", async () => {
+    getCustomerOrderTracking
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce({
+        paymentStatus: "verified",
+        fulfillmentStatus: "preparing",
+        rejectionReason: null,
+        rejectionNote: null,
+        canUploadReceipt: false,
+      });
+    render(<PaymentStep order={{ ...order, paymentStatus: "verified" }} savedOnPhone />);
+
+    expect(screen.getByText(/Checking the latest order status/)).toBeDefined();
+    expect(screen.queryByRole("heading", { name: "Payment Confirmed" })).toBeNull();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Could not refresh order progress/);
+    expect(screen.getByRole("heading", { name: "Order details saved on this phone" })).toBeDefined();
+    expect(screen.queryByRole("heading", { name: "Payment Confirmed" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Order progress stages" })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Refresh order status" }));
+    });
+    expect((await screen.findByRole("listitem", { current: "step" })).textContent).toContain("Preparing");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("clears previously confirmed progress when a later refresh cannot authenticate the order", async () => {
+    getCustomerOrderTracking
+      .mockResolvedValueOnce({
+        paymentStatus: "verified",
+        fulfillmentStatus: "out_for_delivery",
+        rejectionReason: null,
+        rejectionNote: null,
+        canUploadReceipt: false,
+      })
+      .mockResolvedValueOnce(null);
+    render(<PaymentStep order={order} savedOnPhone />);
+
+    expect((await screen.findByRole("listitem", { current: "step" })).textContent).toContain("Out for Delivery");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Refresh order status" }));
+    });
+    expect((await screen.findByRole("alert")).textContent).toMatch(/could not confirm access to this order/);
+    expect(screen.queryByRole("heading", { name: "Payment Confirmed" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Order progress stages" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upload receipt" })).toBeNull();
+  });
+
+  test("checks the latest status when a receipt was already received elsewhere", async () => {
+    getCustomerOrderTracking.mockResolvedValueOnce({
+      paymentStatus: "awaiting_receipt",
+      fulfillmentStatus: "not_started",
+      rejectionReason: null,
+      rejectionNote: null,
+      canUploadReceipt: true,
+    }).mockResolvedValueOnce({
+      paymentStatus: "verified",
+      fulfillmentStatus: "ready_for_delivery",
+      rejectionReason: null,
+      rejectionNote: null,
+      canUploadReceipt: false,
+    });
+    uploadPaymentReceipt.mockResolvedValue("status_changed");
+    saveOrder(localStorage, order);
+    render(<PaymentStep order={order} savedOnPhone />);
+
+    await screen.findByRole("button", { name: "Upload receipt" });
+    fillForm(receipt(), "BANK1234");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Upload receipt" }));
+    });
+
+    expect((await screen.findByRole("listitem", { current: "step" })).textContent).toContain("Ready for Delivery");
+    expect(loadSavedOrder(localStorage)).toMatchObject({ paymentStatus: "verified", paymentReference: null });
   });
 });
 
@@ -246,7 +352,7 @@ describe("/payment page (SavedOrderPayment)", () => {
 
   test("shows an empty state when nothing is saved", () => {
     render(<SavedOrderPayment />);
-    expect(screen.getByText("No order waiting for payment")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "No recent order on this phone" })).toBeDefined();
     expect(screen.getByRole("link", { name: "Back to menu" }).getAttribute("href")).toBe("/");
   });
 });

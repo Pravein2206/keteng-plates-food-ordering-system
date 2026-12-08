@@ -1,5 +1,6 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { malaysiaDayRange } from "@/lib/malaysia-day";
+import type { FulfillmentStatus } from "@/lib/order-tracking";
 import type { PaymentStatus, RejectionReason } from "@/lib/payment-receipt";
 
 export function isStaffUser(user: User | null): user is User {
@@ -32,6 +33,7 @@ export type StaffOrder = {
   total_sen: number;
   created_at: string;
   payment_status: PaymentStatus;
+  fulfillment_status: FulfillmentStatus | null;
   payment_reference: string | null;
   receipt_uploaded_at: string | null;
   reviewed_at: string | null;
@@ -54,6 +56,9 @@ export type StaffOrderFilter = {
   status?: PaymentStatus;
 };
 
+const orderColumns = "id, reference, customer_full_name, phone_number, delivery_address, delivery_batch_id, delivery_batch_label, total_sen, created_at, payment_status, payment_reference, receipt_uploaded_at, reviewed_at, rejection_reason, rejection_note, customer_messaged_at, order_items (item_code, item_name, unit_price_sen, quantity, line_total_sen)";
+const trackingOrderColumns = `${orderColumns}, fulfillment_status` as const;
+
 // Returns null when the user is not signed-in staff. Newest orders come first.
 export async function getStaffOrders(
   client: SupabaseClient,
@@ -62,19 +67,25 @@ export async function getStaffOrders(
   const { data, error } = await client.auth.getUser();
   if (error || !isStaffUser(data.user)) return null;
 
-  let query = client
-    .from("orders")
-    .select(
-      "id, reference, customer_full_name, phone_number, delivery_address, delivery_batch_id, delivery_batch_label, total_sen, created_at, payment_status, payment_reference, receipt_uploaded_at, reviewed_at, rejection_reason, rejection_note, customer_messaged_at, order_items (item_code, item_name, unit_price_sen, quantity, line_total_sen)",
-    )
-    .order("created_at", { ascending: false });
-  if (date) {
-    const { start, end } = malaysiaDayRange(date);
-    query = query.gte("created_at", start).lt("created_at", end);
-  }
-  if (status) query = query.eq("payment_status", status);
+  const queryOrders = <Columns extends string>(columns: Columns) => {
+    let query = client.from("orders").select(columns).order("created_at", { ascending: false });
+    if (date) {
+      const { start, end } = malaysiaDayRange(date);
+      query = query.gte("created_at", start).lt("created_at", end);
+    }
+    if (status) query = query.eq("payment_status", status);
+    return query;
+  };
 
-  const { data: orders, error: ordersError } = await query;
+  const { data: orders, error: ordersError } = await queryOrders(trackingOrderColumns);
+  if (ordersError?.code === "42703" && ordersError.message.includes("fulfillment_status")) {
+    const { data: paymentOrders, error: paymentOrdersError } = await queryOrders(orderColumns);
+    if (paymentOrdersError) throw new StaffOrdersLoadError();
+    return ((paymentOrders ?? []) as Omit<StaffOrder, "fulfillment_status">[]).map((order) => ({
+      ...order,
+      fulfillment_status: null,
+    }));
+  }
   if (ordersError) throw new StaffOrdersLoadError();
   return (orders ?? []) as StaffOrder[];
 }
@@ -83,6 +94,6 @@ export async function getStaffOrders(
 // The background check compares these instead of sending customer details again.
 export function ordersFingerprint(orders: StaffOrder[]): string {
   return orders
-    .map((order) => `${order.id}:${order.payment_status}:${order.reviewed_at ?? ""}:${order.customer_messaged_at ?? ""}`)
+    .map((order) => `${order.id}:${order.payment_status}:${order.fulfillment_status ?? ""}:${order.reviewed_at ?? ""}:${order.customer_messaged_at ?? ""}`)
     .join("|");
 }

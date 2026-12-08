@@ -51,6 +51,15 @@ describe("reviewPayment", () => {
     await expect(reviewPayment(client, 7, { action: "verify" })).rejects.toBeInstanceOf(PaymentReviewConflictError);
   });
 
+  test("reports a conflict when payment undo is blocked after preparation starts", async () => {
+    const { client } = rpcClient({
+      error: { message: "Payment status cannot be undone after preparation starts" },
+    });
+    await expect(reviewPayment(client, 7, { action: "undo" })).rejects.toBeInstanceOf(
+      PaymentReviewConflictError,
+    );
+  });
+
   test("reports other database errors, including a non-staff caller", async () => {
     const { client } = rpcClient({ error: { message: "Not allowed" } });
     await expect(reviewPayment(client, 7, { action: "undo" })).rejects.toBeInstanceOf(PaymentReviewError);

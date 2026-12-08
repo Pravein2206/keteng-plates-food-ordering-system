@@ -64,6 +64,7 @@ describe("KitchenTotalsView", () => {
   test("shows paid quantities, batch time labels and empty batches", () => {
     renderView(totalsWith(3));
     expect(lunchOne().getByText("3")).toBeDefined();
+    expect(within(screen.getByRole("region", { name: "Whole day" })).getByText("3 items to prepare")).toBeDefined();
     expect(screen.queryByText(/waiting for payment check/)).toBeNull();
     expect(screen.getByText("No paid orders for Lunch 2 · 2:00 PM yet.")).toBeDefined();
     expect(screen.getByText(/Last updated 2:51/)).toBeDefined();

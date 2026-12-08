@@ -80,25 +80,29 @@ function isStoredOrder(value: unknown): value is StoredOrder {
   );
 }
 
-export function loadSavedOrder(
-  storage: Storage | undefined,
-  now: number = Date.now(),
-): SavedOrder | null {
-  if (!storage) return null;
+export function parseSavedOrder(raw: string | null, now: number = Date.now()): SavedOrder | null {
+  if (!raw) return null;
   try {
-    const raw = storage.getItem(PENDING_ORDER_STORAGE_KEY);
-    if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (!isStoredOrder(parsed) || now - parsed.placedAt > PENDING_ORDER_MAX_AGE_MS) {
-      storage.removeItem(PENDING_ORDER_STORAGE_KEY);
-      return null;
-    }
+    if (!isStoredOrder(parsed) || now - parsed.placedAt > PENDING_ORDER_MAX_AGE_MS) return null;
     return {
       ...parsed,
       customerAccessToken: parsed.customerAccessToken ?? null,
       rejectionReason: parsed.rejectionReason ?? null,
       rejectionNote: parsed.rejectionNote ?? null,
     };
+  } catch {
+    return null;
+  }
+}
+
+export function loadSavedOrder(storage: Storage | undefined, now: number = Date.now()): SavedOrder | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(PENDING_ORDER_STORAGE_KEY);
+    const order = parseSavedOrder(raw, now);
+    if (raw && !order) storage.removeItem(PENDING_ORDER_STORAGE_KEY);
+    return order;
   } catch {
     return null;
   }

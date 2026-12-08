@@ -23,7 +23,11 @@ export class PaymentReviewError extends Error {
 }
 
 function throwReviewError(error: { message: string }): never {
-  if (error.message === "Payment status changed" || error.message === "Order not found") {
+  if (
+    error.message === "Payment status changed" ||
+    error.message === "Order not found" ||
+    error.message === "Payment status cannot be undone after preparation starts"
+  ) {
     throw new PaymentReviewConflictError();
   }
   throw new PaymentReviewError();

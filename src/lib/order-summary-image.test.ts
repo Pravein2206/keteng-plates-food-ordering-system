@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { buildOrderSummaryLines } from "@/lib/order-summary-image";
 
 describe("order summary picture", () => {
-  const lines = buildOrderSummaryLines({
+  const order = {
     reference: "KP-TEST-2345-ABCD",
     totalSen: 2500,
     batchLabel: "Lunch 1",
@@ -16,7 +16,8 @@ describe("order summary picture", () => {
     customerAccessToken: "a".repeat(64),
     rejectionReason: null,
     rejectionNote: null,
-  }).map((line) => line.text);
+  } satisfies Parameters<typeof buildOrderSummaryLines>[0];
+  const lines = buildOrderSummaryLines(order).map((line) => line.text);
 
   test("shows the reference, batch, items, total and payment reference", () => {
     expect(lines).toContain("KP-TEST-2345-ABCD");
@@ -29,5 +30,11 @@ describe("order summary picture", () => {
 
   test("shows the time in Malaysia", () => {
     expect(lines.find((line) => line.startsWith("Placed:"))).toMatch(/12:30/);
+  });
+
+  test("labels the confirmed payment status on the existing summary image", () => {
+    expect(lines).toContain("Payment status: Payment Under Review");
+    const verifiedLines = buildOrderSummaryLines({ ...order, paymentStatus: "verified" }).map((line) => line.text);
+    expect(verifiedLines).toContain("Payment status: Payment Confirmed");
   });
 });

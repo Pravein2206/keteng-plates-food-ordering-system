@@ -11,6 +11,7 @@ const base: PaymentReviewOrder = {
   totalSen: 2500,
   phoneNumber: "+60123456789",
   paymentStatus: "pending_review",
+  fulfillmentStatus: "not_started",
   paymentReference: "BANK1234",
   rejectionReason: null,
   rejectionNote: null,
@@ -148,6 +149,15 @@ describe("PaymentReviewPanel", () => {
     render(<PaymentReviewPanel order={{ ...base, paymentStatus: "verified" }} />);
     expect(screen.getByRole("button", { name: /Undo/ })).toBeDefined();
     expect(screen.queryByRole("button", { name: /WhatsApp|Message again/ })).toBeNull();
+  });
+
+  test("does not offer payment undo after preparation has started", () => {
+    render(
+      <PaymentReviewPanel
+        order={{ ...base, paymentStatus: "verified", fulfillmentStatus: "preparing" }}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
   });
 
   test("without a usable phone number, rejecting does not open WhatsApp", async () => {
