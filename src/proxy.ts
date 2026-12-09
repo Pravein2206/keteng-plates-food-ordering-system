@@ -26,5 +26,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/staff/:path*", "/api/staff/logout"],
+  // Refreshes the staff session cookie on staff pages and staff API routes.
+  matcher: ["/staff/:path*", "/api/staff/:path*"],
 };

@@ -1,6 +1,7 @@
 import { validateDeliveryDetails } from "@/lib/delivery-details";
 import type { DeliveryBatchConfig } from "@/lib/delivery-batches";
 import type { CheckoutData } from "@/types/checkout";
+import { isCustomerAccessToken } from "./customer-access";
 import type { CartLine } from "./cart";
 
 export type PersistedOrder = {
@@ -10,7 +11,11 @@ export type PersistedOrder = {
 };
 
 export type OrderStore = {
-  submit: (idempotencyKey: string, order: CheckoutData) => Promise<PersistedOrder>;
+  submit: (
+    idempotencyKey: string,
+    customerAccessToken: string,
+    order: CheckoutData,
+  ) => Promise<PersistedOrder>;
 };
 
 export class OrderSubmissionValidationError extends Error {
@@ -97,12 +102,16 @@ export function parseCheckoutData(
 export async function submitOrder(
   value: unknown,
   idempotencyKey: string,
+  customerAccessToken: string,
   store: OrderStore,
   now: Date,
   batches: readonly DeliveryBatchConfig[],
 ): Promise<PersistedOrder> {
+  if (!isCustomerAccessToken(customerAccessToken)) {
+    throw new OrderSubmissionValidationError("A valid customer access token is required.");
+  }
   const order = parseCheckoutData(value, now, batches);
-  const result = await store.submit(idempotencyKey, order);
+  const result = await store.submit(idempotencyKey, customerAccessToken, order);
   if (!result.reference || !Number.isSafeInteger(result.totalSen) || result.totalSen < 1) {
     throw new OrderPersistenceError();
   }

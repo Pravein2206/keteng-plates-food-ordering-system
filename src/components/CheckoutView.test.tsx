@@ -5,12 +5,18 @@ import { saveCart, loadCart } from "@/lib/cart-storage";
 import { DELIVERY_BATCHES } from "@/lib/delivery-batches";
 import { testMain, testMain2, testMenuItems, testSoldOut } from "@/test/menu-fixtures";
 import { renderWithCart } from "@/test/render-with-cart";
+import { loadSavedOrder, PENDING_ORDER_STORAGE_KEY } from "@/lib/pending-order";
 import { CheckoutView } from "./CheckoutView";
+
+const routerReplace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: routerReplace }) }));
 
 const initialNow = "2026-11-18T00:00:00.000Z";
 
 beforeEach(() => {
+  localStorage.clear();
   sessionStorage.clear();
+  routerReplace.mockClear();
 });
 
 afterEach(() => {
@@ -121,15 +127,62 @@ describe("CheckoutView", () => {
     expect(screen.queryByText("Order submitted")).toBeNull();
     expect(loadCart(localStorage)).toEqual([{ itemId: testMain.id, quantity: 1 }]);
     const firstRequestKey = fetch.mock.calls[0][1].headers["Idempotency-Key"];
+    const firstRequestBody = JSON.parse(fetch.mock.calls[0][1].body as string) as Record<string, unknown>;
+    const firstCustomerAccessToken = firstRequestBody.customerAccessToken;
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Place order" }));
     });
 
-    expect(await screen.findByText("Order submitted")).toBeDefined();
-    expect(screen.getByText("KP-SAVED-REFERENCE")).toBeDefined();
+    expect(await screen.findByText("Order placed. Opening payment…")).toBeDefined();
     expect(fetch.mock.calls[1][1].headers["Idempotency-Key"]).toBe(firstRequestKey);
+    expect(fetch.mock.calls[1][1].headers).not.toHaveProperty("X-Customer-Access-Token");
+    expect(JSON.parse(fetch.mock.calls[1][1].body as string).customerAccessToken).toBe(firstCustomerAccessToken);
     expect(loadCart(localStorage)).toEqual([]);
+    // US05: the order is saved on this phone before moving to the payment page.
+    expect(loadSavedOrder(localStorage)).toMatchObject({
+      reference: "KP-SAVED-REFERENCE",
+      totalSen: 1700,
+      batchLabel: "Lunch 1",
+      items: [{ name: testMain.name, quantity: 1 }],
+      paymentStatus: "awaiting_receipt",
+      customerAccessToken: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+    expect(firstCustomerAccessToken).toBe(loadSavedOrder(localStorage)?.customerAccessToken);
+    expect(routerReplace).toHaveBeenCalledWith("/payment");
+  });
+
+  test("stays on the payment step here when the phone cannot save the order", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({ reference: "KP-SAVED-REFERENCE", totalSen: 1700, duplicate: false }),
+      ),
+    );
+    const realSetItem = Storage.prototype.setItem;
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === PENDING_ORDER_STORAGE_KEY) throw new Error("QuotaExceededError");
+      realSetItem.call(this, key, value);
+    });
+    startWith([{ itemId: testMain.id, quantity: 1 }]);
+
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Test Customer" } });
+    fireEvent.change(screen.getByLabelText("Malaysian phone number"), { target: { value: "012-345 6789" } });
+    fireEvent.change(screen.getByLabelText("Delivery address"), { target: { value: "12 Test Street" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Lunch 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Review delivery details" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Place order" }));
+    });
+
+    expect(await screen.findByText("KP-SAVED-REFERENCE")).toBeDefined();
+    expect(screen.getByText(/could not save this order on your phone/)).toBeDefined();
+    expect(routerReplace).not.toHaveBeenCalled();
+    setItem.mockRestore();
   });
 
   test("prevents checkout when a cart item has sold out", () => {

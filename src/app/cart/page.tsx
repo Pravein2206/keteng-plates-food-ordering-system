@@ -20,8 +20,7 @@ export default function CartPage() {
         <Link href="/" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-[#1d5b45] hover:bg-[#f3efe7]">
           ← <span className="ml-2">Back to menu</span>
         </Link>
-        <p className="mt-6 text-sm font-semibold uppercase tracking-[0.2em] text-[#e87932]">Ready when you are</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#143f31]">Your cart</h1>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight text-brand-green-dark sm:text-4xl">Your cart</h1>
       </header>
 
       <Suspense fallback={<MenuSkeleton />}>

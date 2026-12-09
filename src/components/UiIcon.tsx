@@ -1,4 +1,4 @@
-type UiIconName = "arrow-up-right" | "cart" | "menu" | "close" | "sparkle";
+type UiIconName = "arrow-up-right" | "cart" | "menu" | "close" | "sparkle" | "receipt" | "pause" | "play";
 
 export function UiIcon({
   name,
@@ -56,5 +56,16 @@ export function UiIcon({
           <path d="M7 17 17 7M8 7h9v9" />
         </svg>
       );
+    case "receipt":
+      return (
+        <svg {...common}>
+          <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
+          <path d="M9 8h6m-6 4h6" />
+        </svg>
+      );
+    case "pause":
+      return <svg {...common}><path d="M9 5v14m6-14v14" /></svg>;
+    case "play":
+      return <svg {...common}><path d="m9 5 11 7-11 7V5Z" /></svg>;
   }
 }

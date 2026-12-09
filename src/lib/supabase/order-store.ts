@@ -8,9 +8,10 @@ import {
 
 export function createSupabaseOrderStore(client: SupabaseClient): OrderStore {
   return {
-    async submit(idempotencyKey, order) {
-      const { data, error } = await client.rpc("submit_order", {
+    async submit(idempotencyKey, customerAccessToken, order) {
+      const { data, error } = await client.rpc("submit_order_with_customer_access_token", {
         p_idempotency_key: idempotencyKey,
+        p_customer_access_token: customerAccessToken,
         p_items: order.items.map(({ itemId, quantity }) => ({
           item_id: itemId,
           quantity,

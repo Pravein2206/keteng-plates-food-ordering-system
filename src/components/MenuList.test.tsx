@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { renderWithCart } from "@/test/render-with-cart";
 import type { MenuCategory } from "@/types/menu";
 import { MenuList } from "./MenuList";
@@ -43,6 +43,53 @@ describe("MenuList", () => {
     const soldOutLabels = screen.getAllByText("Sold out");
     expect(soldOutLabels).toHaveLength(1);
     expect(soldOutLabels[0].closest("li")?.textContent).toContain("Test Noodles");
+  });
+
+  test("uses concise category links while retaining the menu's full section names", () => {
+    renderWithCart(<MenuList categories={[{ ...categories[0], name: "Set Nasi Berbukit + Ayam Beso" }]} />);
+    const link = within(screen.getByRole("navigation", { name: "Menu categories" })).getByRole("link", { name: "Rice meals" });
+    const section = screen.getByRole("region", { name: "Set Nasi Berbukit + Ayam Beso" });
+    expect(link.getAttribute("href")).toBe(`#${section.id}`);
+  });
+
+  test("shows all six presentation dishes as rice-menu cards with photos", () => {
+    renderWithCart(<MenuList categories={[{ ...categories[0], name: "Set Nasi Berbukit + Ayam Beso" }, categories[1]]} />);
+
+    const riceMeals = within(screen.getByRole("region", { name: "Set Nasi Berbukit + Ayam Beso" }));
+    const previews = riceMeals.getAllByText("Menu preview");
+    expect(previews).toHaveLength(6);
+    for (const preview of previews) {
+      const card = within(preview.closest("li")!);
+      expect(card.getByRole("img")).toBeDefined();
+      expect(card.queryByRole("button")).toBeNull();
+    }
+    expect(within(screen.getByRole("region", { name: "Test Drinks" })).queryByText("Menu preview")).toBeNull();
+  });
+
+  test("uses the live price and ordering control when a preview code joins the catalog", () => {
+    const liveDish = { ...categories[0].items[0], code: "M18", name: "Nasi Ayam Penyet Kremes", priceSen: 1200 };
+    renderWithCart(<MenuList categories={[{ ...categories[0], name: "Set Nasi Berbukit + Ayam Beso", items: [liveDish] }]} />);
+
+    expect(screen.getAllByRole("heading", { name: liveDish.name })).toHaveLength(1);
+    expect(screen.getByText("RM12.00")).toBeDefined();
+    expect(screen.getByRole("button", { name: `Add ${liveDish.name} to cart` })).toBeDefined();
+    expect(screen.getAllByText("Menu preview")).toHaveLength(5);
+  });
+
+  test("marks the category selected by the URL hash as the current location", () => {
+    const originalUrl = window.location.href;
+    try {
+      renderWithCart(<MenuList categories={categories} />);
+      act(() => {
+        window.history.replaceState(null, "", "#category-2");
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      const nav = within(screen.getByRole("navigation", { name: "Menu categories" }));
+      expect(nav.getByRole("link", { name: "Test Drinks", current: "location" })).toBeDefined();
+      expect(nav.getByRole("link", { name: "Test Mains" }).hasAttribute("aria-current")).toBe(false);
+    } finally {
+      window.history.replaceState(null, "", originalUrl);
+    }
   });
 
   test("shows an empty message when there are no items", () => {

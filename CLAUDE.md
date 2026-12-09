@@ -52,17 +52,34 @@ cleverness.
 
 ## Current Scope
 
-**Sprint 1 (9-20 Nov 2026): US01-US04**
+**Sprint 2 (ends with the presentation on Thu 10 Dec 2026): US05, US06, US07**
 
 | Story | What |
 | --- | --- |
-| US01 | Menu with prices and "Sold out" labels, with an error and retry state |
-| US02 | Cart with quantities, total = sum(price x quantity) + RM2 delivery fee (applied once) |
-| US03 | Choose an open delivery batch and enter the delivery location |
-| US04 | Submit the order, get a reference, order appears in a restricted staff queue |
+| US05 | Receipt upload with payment reference ID; staff verify / reject (with reason) / undo; WhatsApp message for rejections |
+| US06 | Kitchen totals of verified (paid) items per day and batch, with a staff header (Orders · Kitchen · Sign out) |
+| US07 | Token-protected customer tracking and fulfillment updates recorded by restaurant staff |
 
-Sprint 1 is **delivery-only**. Later stories (US05-US11) come in later sprints. US12-US16 are out of
-scope unless the team says otherwise.
+**Sprint 1 (9-20 Nov 2026), done:** US01 menu, US02 cart, US03 delivery batch and location,
+US04 order submission and restricted staff queue.
+
+Still **delivery-only**. US08-US11 come in later sprints. US12-US16 are out of scope unless the team
+says otherwise.
+
+Decisions from US05 that later stories build on:
+
+- Customers stay **guests**. US07 looks up status with both the order reference
+  (`KP-XXXX-XXXX-XXXX`, random, unique) and the secure US05 token saved on the customer's phone.
+  The response is limited to order progress, customer-facing rejection details and receipt upload eligibility.
+- The latest order is saved on the customer's phone so `/payment` survives a reload. Lost-token recovery is deferred.
+
+Decisions from US06:
+
+- Kitchen totals count **verified** orders only and show item quantities for the day and for each
+  delivery batch at 12 PM, 2 PM, 6 PM and 8–10 PM. Days use **Malaysia time** (UTC+8). Future days cannot be chosen.
+- Staff pages never refresh by themselves while staff are viewing them. A background check offers
+  "Show latest" instead.
+- There are no staff roles yet: every signed-in staff account can see every staff page.
 
 ## Business Rules
 
@@ -76,6 +93,8 @@ scope unless the team says otherwise.
   review it manually (US05, Sprint 2). Automatic payment confirmation (US12) is deferred. It depends
   on a bank/provider API, fees and owner approval, and none of those are confirmed. Do not build
   payment integration unless the team approves it **[confirm]**.
+- **Receipt storage:** receipt images may be deleted later to save storage; the payment reference ID
+  is kept. How long to keep images is the owner's decision **[confirm]**.
 
 ## Tech Stack
 

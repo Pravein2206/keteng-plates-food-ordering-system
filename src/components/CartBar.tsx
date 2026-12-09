@@ -20,13 +20,15 @@ export function CartBar({ menuItems }: { menuItems: MenuItem[] }) {
   );
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-10 border-t border-[#e6dfd3] bg-[#fbf8f2]/95 px-4 py-3 backdrop-blur">
+    <div className="state-enter fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
       <Link
         href="/cart"
-        className="mx-auto flex min-h-12 w-full max-w-5xl items-center justify-between rounded-2xl bg-[#1d5b45] px-5 font-semibold text-white shadow-[0_8px_24px_rgba(20,63,49,0.2)] hover:bg-[#143f31]"
+        className="touch-feedback mx-auto flex min-h-12 w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 rounded-xl bg-brand-green px-4 py-2 text-sm font-semibold text-white shadow-panel hover:bg-brand-green-dark sm:px-5 sm:text-base"
       >
-        <span>
-          {itemCount} {itemCount === 1 ? "item" : "items"} · {formatRinggit(totalSen)}
+        <span aria-live="polite">
+          <span key={itemCount} className="quantity-enter inline-block">
+            {itemCount} {itemCount === 1 ? "item" : "items"} · {formatRinggit(totalSen)}
+          </span>
         </span>
         <span>View cart</span>
       </Link>

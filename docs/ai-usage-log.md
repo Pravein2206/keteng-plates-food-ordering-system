@@ -422,3 +422,306 @@ customer/staff layouts or changing business logic.
 - Checkout submission flow against configured Supabase data.
 
 ---
+
+## 2026-12-05: US05 Payment receipts and payment review (feature/us05-payment-receipts)
+
+**Agent:** Claude Code (Claude Opus 5.5)
+**Team member:** Pravein (Developer 1)
+
+### Task
+Let customers upload a payment receipt and bank payment reference after ordering, and let staff
+verify or reject payments, ready for the Sprint 2 presentation on Thu 10 Dec.
+
+### Prompt / approach
+1. Asked the agent to read us05.md and explain everything before coding. The story had **no
+   acceptance criteria**, so the agent proposed a design and asked questions first.
+2. Over several rounds we decided: guests only (no accounts), a shorter random reference with a Copy
+   button, a required payment reference ID (so images can be deleted later), four rejection reasons,
+   a WhatsApp message button for rejections, undo for staff, and restoring the payment step after a
+   reload. We wrote our own acceptance criteria into us05.md.
+3. The agent worked in small commits: migration, helpers with tests, customer screens, staff screens,
+   docs.
+
+### What the agent produced
+- `0005_payment_review.sql`: short `KP-XXXX-XXXX-XXXX` references, payment status and review
+  columns, a private receipt bucket with storage rules, and guest/staff database functions
+- Customer: `/payment` page (reference + Copy, amount, receipt + payment reference upload, photo
+  shrinking, error/retry), restore after reload, "Save order details" picture, home page reminder
+- Staff: status badges and filter, 5-minute private receipt links, Verify / Reject with reasons /
+  Undo, WhatsApp button with a prefilled English message
+- 31 new tests (203 in total, all passing); lint and build pass
+
+### What was corrected along the way
+- **Customer accounts vs guests:** we worried a lost reference makes the app useless. We compared
+  accounts, SMS codes and phone-only lookup (unsafe) and kept guests, adding Copy, save-on-phone and
+  a summary picture. Recovery with phone + bank reference was proposed for US07.
+- **"Save" timing:** we first wanted saving after the upload. The agent pointed out customers leave
+  for their bank app first, so the reference is now saved automatically at order time, and the
+  picture is offered after upload.
+- **"Send to my WhatsApp"** was proposed and then dropped: we thought customers would not use it.
+- **Storage limits:** the free plan (about 1 GB) could fill in weeks, so photos are shrunk before
+  upload and the payment reference ID is stored as text.
+- The agent's own test had a rounding mistake (925 vs 924 px), which the test run caught.
+- **After our own staff test:** the bright green WhatsApp button still looked "to do" after we had
+  messaged the customer. We changed the flow to one "Reject and message customer" step, record the
+  time WhatsApp was opened (migration 0006) so all staff see it, and turn the button into a plain
+  "Message again". We also removed the "…" from "Reject" and added light status colours to cards.
+- *Team review:* add anything the reviewer changes here.
+
+### What we learned
+- A story without acceptance criteria needs them written first, otherwise "done" means nothing.
+- Think about the real customer journey (switching to the bank app, phones reloading tabs), not
+  just the happy path.
+- Security rules belong in the database. The UI hides buttons, but the database is what stops a
+  non-staff user from changing a payment.
+
+### Still uncertain / follow-ups
+- **Not yet tested against a real database:** the Supabase project was paused. Migration 0005 and
+  the storage upload must be tested end to end (steps in `docs/supabase-setup.md`).
+- Real DuitNow QR / bank details are still needed from the owner.
+- The owner should decide how long to keep receipt images.
+- US07: status page by reference, re-upload after rejection, lost-reference recovery.
+
+## 2026-12-05: US06 Kitchen totals (feature/us06-kitchen-totals)
+
+**Agent:** Claude Code (Claude Opus 5.5)
+**Team member:** Pravein (Developer 1)
+
+### Task
+Give the kitchen a page with totals of paid items per day and per delivery batch, and give staff
+pages their own header.
+
+### Prompt / approach
+1. Same as US05: asked the agent to read us06.md, list its doubts and plan before coding. The story
+   again had **no acceptance criteria**, so we agreed them first and wrote them into us06.md.
+2. Decisions: today (Malaysia time) by default with a date picker, no future days; whole-day total,
+   then one card per batch grouped Mains / Add-ons / Drinks; big numbers count Verified orders only,
+   with a grey "+N waiting for payment check"; no printing.
+3. We asked the agent to check whether staff roles were mentioned anywhere. They were not, so every
+   staff account can see the page.
+4. Small commits: helpers with tests, kitchen page, staff header, docs.
+
+### What the agent produced
+- `kitchen-totals.ts` (one tested function that builds all totals) and `malaysia-day.ts`
+- `/staff/kitchen` page, `/api/staff/kitchen` route, loading and error pages for staff
+- Background check every minute with a "Totals have changed. Show latest" bar, instant update when
+  the tab comes back, and a small "Last updated · Refresh now"
+- Staff header (Orders · Kitchen · Sign out) instead of the customer Home / Menu / Cart / Order now
+- 24 new tests
+
+### What was corrected along the way
+- **Auto refresh:** the first idea refreshed the page on a timer. We did not want numbers moving
+  while staff are reading them, so the agent changed it to a background check that only offers
+  "Show latest", plus an update when staff return to the tab.
+- **Staff header:** we pointed out that Home / Menu / Cart / Order now are useless for staff, so
+  staff pages now get their own header.
+- **Misleading error:** a staff page that failed to load said "couldn't load the menu". Staff pages
+  now have their own error message with Try again.
+- **After our own look at the pages:** we removed the small orange labels and descriptions above
+  the titles, made the order queue open on today (newest first) with a day picker, and added
+  "Last updated · Refresh now" plus a "New orders or changes" bar to the queue. Unlike the kitchen
+  page, coming back to the tab only shows the bar, so a half-typed reject reason is never lost.
+- **Sample data:** we asked for test orders. The agent wrote `supabase/dev/sample-orders.sql`
+  (12 fake orders for today, 3 per batch) as a script, not a migration, so it never reaches the real
+  shop database.
+- The background check returns only order ids and states, not customer details.
+- **Unpaid orders:** we noticed Awaiting receipt orders could not be removed. We asked why an order
+  can exist without a receipt; the agent explained the order must be saved first (final total,
+  reference, secure upload). We chose to reuse "Rejected" (no new status) with three no-receipt
+  reasons, an "order cancelled" WhatsApp message, "Reject without message", and Undo back to
+  Awaiting receipt (migration 0007). The agent's first version still showed "View receipt" on such
+  orders; a test caught it.
+- *Team review:* add anything the reviewer changes here.
+
+### What we learned
+- "Today" must be worked out in Malaysia time, not the server's time (Vercel runs in UTC), or the
+  day would start at 8 am.
+- Showing waiting orders separately lets the kitchen plan ahead without cooking unpaid orders.
+
+### Still uncertain / follow-ups
+- Confirm with the owner that Verified-only is the right rule for cooking.
+- The PR is opened after US05 (#24) is merged, because this branch builds on it.
+
+---
+
+## 2026-12-07: US05 owner feedback and secure receipt replacement
+
+**Agent:** Copilot SDK in VS Code
+**Team member:** Mutallib (Scrum Master / Product Owner)
+
+### Task
+Complete the owner-confirmed US05 receipt re-upload and customer payment-status workflow without
+changing the original US05 or US06 branches, applying migrations, or integrating an unprovided QR.
+
+### Prompt / approach
+- Verified the clean feature branch and that it starts from Pravein's US05 commit.
+- Read US05, the payment/upload code, and migrations 0005 and 0006. Compared migration 0007 and the
+  kitchen query from the US06 branch before making database changes.
+- Confirmed with the user that receipt actions need a separate random customer token, with only its
+  SHA-256 hash stored in the database. The raw token stays in the customer's saved order; its hash
+  authorizes limited status reads and receipt uploads. Database functions and Storage RLS enforce
+  these checks.
+- Read the bundled Next.js 16 Route Handler and Client Component guides before editing Next.js code.
+
+### What the agent produced
+- Order submission now registers a 256-bit customer access token hash atomically. The customer
+  payment page requests current status securely and offers a corrected-receipt upload after an
+  eligible rejection.
+- Receipt uploads use short-lived, single-object grants. The token and its hash are not included in
+  receipt object paths; receipt storage remains private, and customer operations cannot verify
+  payments.
+- Added migration 0008 after the US06 migration 0007, documented the sequence, and added focused
+  tests for access hashes, status refresh, initial/replacement uploads, and duplicate/unauthorized
+  attempts.
+
+### What was corrected along the way
+- The user selected a separate customer token instead of reusing the checkout idempotency key.
+- Migration 0007 already exists on the US06 branch. Migration 0008 depends on it and does not edit
+  it; neither migration was applied.
+- No official QR image was available in the workspace, so the existing placeholder remains.
+- The US06 kitchen query includes both `verified` and `pending_review`. It was left unchanged because
+  the user asked to keep this work strictly within US05.
+
+### What we learned
+- A random order reference is not proof of customer ownership. Guest uploads need a separate
+  capability checked by both database functions and storage policy.
+- Supabase Storage insert policies cannot read a request-body token, so a short-lived upload grant
+  allows Storage RLS to authorize one private object without putting the customer token in its path.
+
+### Still uncertain / follow-ups
+- Migration 0008 has not been run against Supabase; review it with migrations 0005–0007 and test the
+  sequence against a non-production project before use.
+- Historical orders are preserved but do not receive customer credentials. Customers without a
+  saved credential cannot use secure status/re-upload until a recovery process is designed.
+
+### Validation
+- `npm test`: passed (30 test files, 225 tests).
+- `npm run lint`: passed.
+- `npx next typegen` and `npx tsc --noEmit`: passed.
+- `npm run build`: compilation and TypeScript passed; prerendering stopped because
+  `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are not configured locally.
+
+## 2026-12-07: Integrating the owner-provided DuitNow QR
+
+**Agent:** Copilot SDK in VS Code
+
+### Task and approach
+- Added the attached official QR image unchanged at `public/duitnow-qr.jpeg`; verified the copied
+  file against the attachment with SHA-256.
+- Replaced the payment-page placeholder with a responsive Next.js Image, preserving the prominent
+  amount and manual banking/e-wallet payment and receipt-upload instructions.
+
+### Validation
+- `npm test -- src/components/PaymentStep.test.tsx`: passed (12 tests).
+- `npx eslint src/components/PaymentStep.tsx src/components/PaymentStep.test.tsx`: passed.
+- `npx tsc --noEmit`: passed.
+- The US06 kitchen filter must exclude `pending_review` before kitchen totals are used for
+  preparation.
+
+## 2026-12-07: US05 token security and upload-limit review
+
+**Agent:** Copilot SDK in VS Code
+
+### Task and decisions
+- Addressed an independent review finding that sending a browser-computed SHA-256 digest made the
+  stored digest a reusable credential.
+- The user approved hashing the original random token inside PostgreSQL security-definer functions.
+  The token is sent only in HTTPS request/RPC bodies; application errors, URLs, receipt paths and
+  staff views do not contain it.
+- The user chose to defer legacy-order recovery. Orders without a credential remain inaccessible
+  through customer status/upload functions; a future staff-issued, one-time code needs separate
+  approval and private identity verification.
+- The user approved five upload grants per order per rolling 24 hours. No receipt files are
+  automatically deleted; retention/cleanup remains an owner decision.
+
+### What the agent produced
+- Updated checkout, status refresh and receipt upload to send the original token to the database;
+  database functions compute and compare its SHA-256 digest and store only that digest.
+- Prevented idempotent retries from assigning a new token to a historical order without an existing
+  access record. Added a 0006/0007 migration preflight and documented the merge/deployment sequence.
+- Replaced the lifetime five-file cap with the approved grant-rate limit and customer-facing
+  guidance. Receipt objects remain private and are not deleted by the migration.
+- Added security-focused TypeScript and migration-contract tests.
+
+### Final validation
+- `npm test`: passed (31 test files, 234 tests).
+- `npm run lint`: passed.
+- `npx tsc --noEmit`: passed.
+- `git diff --check`: passed.
+- `npm run build`: compilation and TypeScript passed; prerendering stopped on `/cart` because
+  `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are not configured in this
+  workspace.
+- Migration 0008 was reviewed locally but was not applied to Supabase.
+
+## 2026-12-07: US06 verified-only kitchen totals (feature/us06-owner-feedback-mutallib03)
+
+### Task
+- Update kitchen totals to include verified payments only and display the owner-confirmed delivery times.
+
+### Prompt / approach
+- Keep the work isolated to the US06 worktree. Query and calculate verified orders only, remove waiting-payment quantities from the kitchen view, and display batch times without changing stored labels or inventing cutoffs.
+- Preserve the payment-review queue, kitchen refresh behavior, responsive layout, and staff authorization.
+
+### What the agent produced
+- Restricted the kitchen query and totals calculation to `payment_status = verified`.
+- Removed pending-payment quantities from the kitchen dashboard and added the confirmed times to each batch label.
+- Updated kitchen calculation, query, and UI tests. No SQL migration was needed because database labels were not changed.
+
+### Verification
+- `npm test -- src/lib/kitchen-totals.test.ts src/lib/supabase/kitchen-store.test.ts src/components/KitchenTotalsView.test.tsx` — passed, 3 files and 18 tests.
+- `npm test` — passed, 35 files and 254 tests.
+- `npm run lint` — passed.
+- `npx tsc --noEmit` — passed after Next.js generated route helper types.
+- `npm run build` — compilation and TypeScript checks passed; prerendering stopped because Supabase URL and publishable key are not configured in this workspace.
+- `npm ci` restored dependencies from the existing lockfile. The environment is Node 26.13.1 while `package.json` specifies Node 24.x; npm reported 8 dependency audit issues (7 moderate, 1 critical). No dependency changes were made.
+
+### What was corrected along the way
+- The initial targeted test run could not start because this worktree had no installed dependencies. Dependencies were restored from the tracked lockfile before rerunning validation.
+
+### What we learned
+- Kitchen batch times can be presented as display labels, so stored labels and cutoff settings stay untouched.
+- The US05 branch has a separate pending migration 0008. If a database migration is later needed, integrate it after 0008 and number it 0009; no US06 migration was created here.
+
+### Still uncertain / follow-ups
+- Run the production build in an environment configured with the project's Supabase public URL and publishable key.
+
+## 2026-12-08: US07 customer tracking and fulfillment
+
+**Agent:** Codex
+
+### Owner decisions
+
+- Use the official DuitNow QR and staff-only manual receipt verification for Sprint 2. Customers can
+  replace a rejected receipt. Automatic online payment is preferred for later work.
+- Show verified paid quantities by menu item and across the whole day. Use the confirmed delivery
+  times of 12 PM, 2 PM, 6 PM and 8–10 PM.
+- Show Waiting for Payment, Payment Confirmed, Preparing, Ready for Delivery, Out for Delivery and
+  Received by Customer. Show Payment Under Review and Payment Rejected when applicable. Restaurant
+  staff record the delivery updates they receive from riders.
+
+### Work completed
+
+- Continued the unfinished US07 work without resetting the branch. Fixed the homepage crash when a
+  saved order was present and made `/payment` distinguish saved order details from confirmed status.
+- Preserved secure receipt replacement and the staff payment queue for a database at migration 0008.
+  The whole-day kitchen card now shows the total quantity alongside its per-item quantities.
+- Updated migration 0009 so PostgreSQL enforces ordered, staff-only fulfillment and blocks payment
+  undo after preparation begins. Kept the customer lookup scoped to the token holder and documented
+  its response fields and rollout dependencies. The migration remains pending an approved database test.
+
+### Future work recorded from the owner
+
+- An order confirmation summary and a warning for unusually large quantities.
+- Real food photographs.
+- Configurable delivery cutoffs and maximum batch capacities.
+- Daily sales reports, rider assignment, menu management and support for 100–200 orders daily.
+- Separate rider accounts and GPS are outside Sprint 2.
+
+### Validation
+
+- Full Vitest suite passed with 346 tests in 47 files. All 13 failures from the initial review were resolved.
+- ESLint, Next.js route type generation, standalone TypeScript and `git diff --check` passed.
+- Checks used Node 26.13.1, the runtime available in this workspace. The project targets Node 24.
+- The standard production build stopped when it could not reach Google Fonts. An offline production
+  build passed with the bundled Geist font and placeholder Supabase settings supplied to the build
+  process. These checks used mocks or fixtures for Supabase. Migration 0009 was not applied.
