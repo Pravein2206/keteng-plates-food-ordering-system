@@ -19,9 +19,9 @@ export function SiteHeader() {
   }
 
   const linkClass = (href: string) =>
-    `rounded-full px-3 py-2 text-sm font-bold transition-colors ${
+    `touch-feedback rounded-full px-3 py-2 text-sm font-bold ${
       pathname === href
-        ?           "bg-surface-muted text-brand-green-dark"
+        ? "bg-surface-muted text-brand-green-dark"
         : "text-[#496257] hover:bg-[#f3efe7] hover:text-[#143f31]"
     }`;
 
@@ -47,7 +47,7 @@ export function SiteHeader() {
           </Link>
           <Link
             href="/#menu"
-            className="ml-2 inline-flex min-h-11 items-center rounded-xl bg-brand-green px-5 text-sm font-bold text-white shadow-card hover:bg-brand-green-dark"
+            className="touch-feedback ml-2 inline-flex min-h-11 items-center rounded-xl bg-brand-green px-5 text-sm font-bold text-white shadow-card hover:bg-brand-green-dark"
           >
             Order now
           </Link>
@@ -57,7 +57,7 @@ export function SiteHeader() {
           <Link
             href="/cart"
             aria-label={`Cart${itemCount > 0 ? `, ${itemCount} items` : ""}`}
-            className="relative inline-flex size-11 items-center justify-center rounded-full text-lg text-brand-green hover:bg-surface-muted"
+            className="touch-feedback relative inline-flex size-11 items-center justify-center rounded-full text-lg text-brand-green hover:bg-surface-muted"
           >
             <UiIcon name="cart" size={21} />
             {itemCount > 0 ? (
@@ -71,7 +71,7 @@ export function SiteHeader() {
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
             onClick={() => setOpen((current) => !current)}
-            className="inline-flex size-11 items-center justify-center rounded-full text-2xl text-brand-green-dark hover:bg-surface-muted"
+            className="touch-feedback inline-flex size-11 items-center justify-center rounded-full text-2xl text-brand-green-dark hover:bg-surface-muted"
           >
             <UiIcon name={open ? "close" : "menu"} size={22} />
           </button>

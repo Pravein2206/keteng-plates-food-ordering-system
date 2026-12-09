@@ -64,6 +64,16 @@ describe("PaymentStep", () => {
     expect(screen.queryByText(/could not save this order/)).toBeNull();
   });
 
+  test("shows the QR payment and receipt controls before the tracking timeline", async () => {
+    render(<PaymentStep order={order} savedOnPhone />);
+    const payment = await screen.findByRole("region", { name: "1. Pay" });
+    const upload = screen.getByRole("form", { name: "2. Upload your receipt" });
+    const timeline = screen.getByRole("region", { name: "Order progress" });
+    expect(payment.compareDocumentPosition(upload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(upload.compareDocumentPosition(timeline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open full-size QR" }).getAttribute("href")).toBe("/duitnow-qr.jpeg");
+  });
+
   test("copies the reference", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

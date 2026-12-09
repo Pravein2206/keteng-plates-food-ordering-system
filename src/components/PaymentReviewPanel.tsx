@@ -38,7 +38,7 @@ export type PaymentReviewOrder = {
   customerMessagedAt: string | null;
 };
 
-const buttonBase = "min-h-11 rounded-xl px-4 text-sm font-bold disabled:cursor-wait disabled:opacity-60";
+const buttonBase = "touch-feedback min-h-11 rounded-xl px-4 text-sm font-bold disabled:cursor-wait disabled:opacity-60";
 const outlineButton = `${buttonBase} border border-[#d8d0c3] bg-white text-[#496257] hover:bg-[#f3efe7]`;
 
 function formatMessagedAt(value: string): string {
@@ -158,10 +158,18 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
   };
 
   return (
-    <section aria-label={`Payment for ${order.reference}`} className="mt-4 rounded-2xl border border-black/10 bg-white/70 p-4">
+    <section aria-label={`Payment for ${order.reference}`} className="min-w-0 rounded-2xl border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-bold uppercase tracking-wider text-[#627269]">Payment</h3>
-        <PaymentStatusBadge status={order.paymentStatus} />
+        <div role="status">
+          {isSaving ? (
+            <span className="text-sm font-semibold text-text-muted">Updating payment…</span>
+          ) : (
+            <span key={order.paymentStatus} className="state-enter inline-block">
+              <PaymentStatusBadge status={order.paymentStatus} />
+            </span>
+          )}
+        </div>
       </div>
 
       {!hasReceipt ? (
@@ -180,7 +188,7 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
           >
             View receipt
           </a>
-          <span>
+          <span className="min-w-0 wrap-anywhere">
             Payment reference:{" "}
             <span className="font-mono font-semibold text-[#143f31]">{order.paymentReference ?? "—"}</span>
           </span>
@@ -339,7 +347,7 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
       ) : null}
 
       {error ? (
-        <p role="alert" className="mt-3 rounded-xl border border-[#efc8b7] bg-[#fff0e5] p-3 text-sm text-[#8b3f22]">
+        <p role="alert" className="state-enter mt-3 rounded-xl border border-[#efc8b7] bg-brand-orange-soft p-3 text-sm text-[#8b3f22]">
           {error}
         </p>
       ) : null}

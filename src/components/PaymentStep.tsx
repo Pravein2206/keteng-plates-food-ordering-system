@@ -19,7 +19,7 @@ import { OrderReferenceCard } from "./OrderReferenceCard";
 import { OrderTrackingTimeline } from "./OrderTrackingTimeline";
 
 const inputClass =
-  "mt-2 min-h-12 w-full rounded-xl border border-[#d8d0c3] bg-[#fffdf9] px-4 text-base text-[#18352b] outline-none placeholder:text-[#9a9f99] focus:border-[#1d5b45] focus:ring-4 focus:ring-[#1d5b45]/10";
+  "mt-2 min-h-12 w-full rounded-xl border border-border bg-[#fffdf9] px-4 text-base text-foreground outline-none placeholder:text-[#68786e] focus:border-brand-green focus:ring-4 focus:ring-brand-green/15 aria-invalid:border-brand-rust aria-invalid:focus:ring-brand-rust/15";
 
 const saveMessages: Record<SaveResult, string> = {
   shared: "Order details ready. Choose “Save Image” to keep them in your photos.",
@@ -203,10 +203,10 @@ export function PaymentStep({
   const canShowUploadForm = confirmed?.canUploadReceipt === true;
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-10">
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
       <section
         role="status"
-        className={`rounded-3xl border p-5 sm:p-6 ${
+        className={`rounded-3xl border p-4 shadow-card transition-colors duration-200 sm:p-6 ${
           paymentStatus === "rejected"
             ? "border-[#efc8b7] bg-[#fff0e5] text-[#8b3f22]"
             : paymentStatus === "verified"
@@ -216,8 +216,8 @@ export function PaymentStep({
                 : "border-[#e6dfd3] bg-white text-[#143f31]"
         }`}
       >
-        <p className="text-sm font-bold text-brand-orange">Order {order.reference}</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">
+        <p className="text-sm font-semibold text-current">Order {order.reference}</p>
+        <h1 key={paymentStatus} className="state-enter mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
           {paymentStatus ? getPaymentTrackingLabel(paymentStatus) : "Order status"}
         </h1>
         {paymentStatus === "pending_review" ? (
@@ -246,7 +246,7 @@ export function PaymentStep({
           </p>
         ) : null}
 
-        <section className="rounded-2xl border border-[#d8d0c3] bg-white p-4">
+        <section className="rounded-2xl border border-border bg-surface p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p role="status" className="text-sm text-[#627269]">
               {isRefreshing && "Checking the latest order status…"}
@@ -263,146 +263,147 @@ export function PaymentStep({
                   void refreshOrderStatus();
                 }}
                 disabled={isRefreshing || isUploading}
-                className="min-h-11 rounded-xl border border-[#1d5b45] px-4 font-semibold text-[#1d5b45] hover:bg-[#edf5ef] disabled:cursor-not-allowed disabled:opacity-60"
+                className="touch-feedback min-h-11 shrink-0 rounded-xl border border-brand-green px-4 text-sm font-semibold text-brand-green hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isRefreshing ? "Refreshing…" : "Refresh order status"}
               </button>
             ) : null}
           </div>
           {tracking.kind === "unavailable" ? (
-            <p role="alert" className="mt-3 text-sm text-[#8b3f22]">
+            <p role="alert" className="state-enter mt-3 text-sm text-[#8b3f22]">
               {tracking.message}
             </p>
           ) : null}
         </section>
 
+        {canShowUploadForm ? (
+          <div className="state-enter grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+            <section aria-labelledby="pay-heading" className="rounded-3xl border border-border bg-surface p-4 shadow-card sm:p-6">
+              <h2 id="pay-heading" className="text-xl font-bold text-brand-green-dark">1. Pay</h2>
+              <div className="mt-3 flex items-baseline justify-between gap-3">
+                <span>Amount to pay</span>
+                <span className="text-3xl font-bold tabular-nums text-[#1d5b45]">
+                  {formatRinggit(order.totalSen)}
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-[#627269]">Delivery batch: {order.batchLabel}</p>
+              <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-surface-muted p-3 sm:p-4">
+                <Image
+                  src="/duitnow-qr.jpeg"
+                  alt="Official DuitNow QR code for Bonda Keteng Enterprise"
+                  width={768}
+                  height={1206}
+                  unoptimized
+                  className="h-auto w-full max-w-64 rounded-lg"
+                />
+                <p className="text-center text-sm font-medium text-[#143f31]">
+                  Scan this QR using your banking or e-wallet app.
+                </p>
+                <a href="/duitnow-qr.jpeg" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand-green underline underline-offset-4">
+                  Open full-size QR
+                </a>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-[#627269]">
+                Pay the exact amount and upload your receipt below. A staff member will check your payment.
+              </p>
+            </section>
+
+            <form
+              aria-labelledby="receipt-heading"
+              onSubmit={handleUpload}
+              noValidate
+              className="min-w-0 rounded-3xl border border-border bg-surface p-4 shadow-card sm:p-6"
+            >
+              <h2 id="receipt-heading" className="text-xl font-bold text-brand-green-dark">
+                2. {paymentStatus === "rejected" ? "Upload a corrected receipt" : "Upload your receipt"}
+              </h2>
+
+              <div className="mt-4 rounded-xl border border-dashed border-border bg-surface-muted/50 p-3 transition-colors focus-within:border-brand-green has-[input[aria-invalid=true]]:border-brand-rust">
+                <label htmlFor="receipt-file" className="font-medium">
+                  Receipt (photo, screenshot or PDF)
+                </label>
+                <input
+                  id="receipt-file"
+                  name="receipt"
+                  type="file"
+                  accept="image/jpeg,image/png,image/heic,image/heif,application/pdf"
+                  onChange={(event) => {
+                    setFile(event.target.files?.[0] ?? null);
+                    setUploadedReceipt(null);
+                    setFieldErrors((current) => ({ ...current, file: undefined }));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.file)}
+                  aria-describedby={fieldErrors.file ? "receipt-file-hint receipt-file-error" : "receipt-file-hint"}
+                  className="mt-2 block w-full min-w-0 overflow-hidden text-sm whitespace-nowrap file:mr-2 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand-green file:px-3 file:font-semibold file:text-white"
+                />
+                <p id="receipt-file-hint" className="mt-1 text-sm text-[#627269]">
+                  JPG, PNG or PDF, up to 5 MB. Big photos are made smaller automatically.
+                </p>
+                {fieldErrors.file ? (
+                  <p id="receipt-file-error" className="state-enter mt-1 text-sm text-brand-rust">
+                    {fieldErrors.file}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="mt-4">
+                <label htmlFor="payment-reference" className="font-medium">
+                  Payment reference ID
+                </label>
+                <input
+                  id="payment-reference"
+                  name="paymentReference"
+                  autoComplete="off"
+                  maxLength={40}
+                  value={paymentReference}
+                  onChange={(event) => {
+                    setPaymentReference(event.target.value);
+                    setFieldErrors((current) => ({ ...current, paymentReference: undefined }));
+                  }}
+                  placeholder="e.g. 20261205M12345678"
+                  aria-invalid={Boolean(fieldErrors.paymentReference)}
+                  aria-describedby={
+                    fieldErrors.paymentReference
+                      ? "payment-reference-hint payment-reference-error"
+                      : "payment-reference-hint"
+                  }
+                  className={inputClass}
+                />
+                <p id="payment-reference-hint" className="mt-1 text-sm text-[#627269]">
+                  Find it on your bank or e-wallet receipt (Reference ID or Transaction ID).
+                </p>
+                {fieldErrors.paymentReference ? (
+                  <p id="payment-reference-error" className="state-enter mt-1 text-sm text-brand-rust">
+                    {fieldErrors.paymentReference}
+                  </p>
+                ) : null}
+              </div>
+
+              {uploadError ? (
+                <p role="alert" className="state-enter mt-4 rounded-xl border border-[#efc8b7] bg-brand-orange-soft p-3 text-sm text-[#8b3f22]">
+                  {uploadError}
+                </p>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={isUploading}
+                className="touch-feedback mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-green px-5 font-bold text-white hover:bg-brand-green-dark disabled:cursor-wait disabled:opacity-60"
+              >
+                {isUploading
+                  ? "Uploading receipt…"
+                  : uploadError
+                    ? "Try again"
+                     : paymentStatus === "rejected"
+                      ? "Upload corrected receipt"
+                      : "Upload receipt"}
+              </button>
+            </form>
+          </div>
+        ) : null}
+
         {confirmed?.fulfillmentStatus ? (
           <OrderTrackingTimeline paymentStatus={confirmed.paymentStatus} fulfillmentStatus={confirmed.fulfillmentStatus} />
-        ) : null}
-
-        {canShowUploadForm ? (
-          <section className="rounded-3xl border border-[#e6dfd3] bg-white p-5 sm:p-6">
-            <h2 className="text-xl font-bold text-[#143f31]">1. Pay</h2>
-            <div className="mt-3 flex items-baseline justify-between gap-3">
-              <span>Amount to pay</span>
-              <span className="text-3xl font-bold tabular-nums text-[#1d5b45]">
-                {formatRinggit(order.totalSen)}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-[#627269]">Delivery batch: {order.batchLabel}</p>
-            <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-[#f3efe7] p-3 sm:p-4">
-              <Image
-                src="/duitnow-qr.jpeg"
-                alt="Official DuitNow QR code for Bonda Keteng Enterprise"
-                width={768}
-                height={1206}
-                sizes="(max-width: 640px) 100vw, 384px"
-                unoptimized
-                className="h-auto w-full max-w-96 rounded-lg"
-              />
-              <p className="text-center text-sm font-medium text-[#143f31]">
-                Scan this QR using your banking or e-wallet app.
-              </p>
-            </div>
-            <p className="mt-3 text-sm leading-6 text-[#627269]">
-              Use your banking or e-wallet app to pay the exact amount. Return to this page and upload
-              your receipt below. A staff member will check the payment manually; it is not automatically
-              verified.
-            </p>
-          </section>
-        ) : null}
-
-        {canShowUploadForm ? (
-          <form
-            onSubmit={handleUpload}
-            noValidate
-            className="rounded-3xl border border-[#e6dfd3] bg-white p-5 sm:p-6"
-          >
-            <h2 className="text-xl font-bold text-[#143f31]">
-              2. {paymentStatus === "rejected" ? "Upload a corrected receipt" : "Upload your receipt"}
-            </h2>
-
-            <div className="mt-4">
-              <label htmlFor="receipt-file" className="font-medium">
-                Receipt (photo, screenshot or PDF)
-              </label>
-              <input
-                id="receipt-file"
-                name="receipt"
-                type="file"
-                accept="image/jpeg,image/png,image/heic,image/heif,application/pdf"
-                onChange={(event) => {
-                  setFile(event.target.files?.[0] ?? null);
-                  setUploadedReceipt(null);
-                  setFieldErrors((current) => ({ ...current, file: undefined }));
-                }}
-                aria-invalid={Boolean(fieldErrors.file)}
-                aria-describedby={fieldErrors.file ? "receipt-file-hint receipt-file-error" : "receipt-file-hint"}
-                className="mt-2 block w-full text-sm file:mr-3 file:min-h-11 file:rounded-xl file:border-0 file:bg-[#edf5ef] file:px-4 file:font-semibold file:text-[#1d5b45]"
-              />
-              <p id="receipt-file-hint" className="mt-1 text-sm text-[#627269]">
-                JPG, PNG or PDF, up to 5 MB. Big photos are made smaller automatically.
-              </p>
-              {fieldErrors.file ? (
-                <p id="receipt-file-error" className="mt-1 text-sm text-[#a94816]">
-                  {fieldErrors.file}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="mt-4">
-              <label htmlFor="payment-reference" className="font-medium">
-                Payment reference ID
-              </label>
-              <input
-                id="payment-reference"
-                name="paymentReference"
-                autoComplete="off"
-                maxLength={40}
-                value={paymentReference}
-                onChange={(event) => {
-                  setPaymentReference(event.target.value);
-                  setFieldErrors((current) => ({ ...current, paymentReference: undefined }));
-                }}
-                placeholder="e.g. 20261205M12345678"
-                aria-invalid={Boolean(fieldErrors.paymentReference)}
-                aria-describedby={
-                  fieldErrors.paymentReference
-                    ? "payment-reference-hint payment-reference-error"
-                    : "payment-reference-hint"
-                }
-                className={inputClass}
-              />
-              <p id="payment-reference-hint" className="mt-1 text-sm text-[#627269]">
-                Find it on your bank or e-wallet receipt (Reference ID or Transaction ID).
-              </p>
-              {fieldErrors.paymentReference ? (
-                <p id="payment-reference-error" className="mt-1 text-sm text-[#a94816]">
-                  {fieldErrors.paymentReference}
-                </p>
-              ) : null}
-            </div>
-
-            {uploadError ? (
-              <p role="alert" className="mt-4 rounded-xl border border-[#efc8b7] bg-[#fff0e5] p-3 text-sm text-[#8b3f22]">
-                {uploadError}
-              </p>
-            ) : null}
-
-            <button
-              type="submit"
-              disabled={isUploading}
-              className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#e87932] px-5 font-bold text-white hover:bg-[#c85e1e] disabled:cursor-wait disabled:opacity-60"
-            >
-              {isUploading
-                ? "Uploading receipt…"
-                : uploadError
-                  ? "Try again"
-                   : paymentStatus === "rejected"
-                    ? "Upload corrected receipt"
-                    : "Upload receipt"}
-            </button>
-          </form>
         ) : null}
 
         {paymentStatus === "rejected" && !canShowUploadForm ? (
@@ -416,14 +417,14 @@ export function PaymentStep({
             <button
               type="button"
               onClick={handleSave}
-              className="min-h-12 rounded-xl bg-[#1d5b45] px-5 font-bold text-white hover:bg-[#143f31]"
+              className="touch-feedback min-h-12 rounded-xl bg-brand-green px-5 font-bold text-white hover:bg-brand-green-dark"
             >
               Save order details
             </button>
             {saveResult ? (
               <p
                 role={saveResult === "cancelled" || saveResult === "failed" ? "alert" : "status"}
-                className="rounded-xl border border-[#f1d0a6] bg-[#fff8e9] p-3 text-sm text-[#875a16]"
+                className="state-enter rounded-xl border border-[#f1d0a6] bg-[#fff8e9] p-3 text-sm text-[#875a16]"
               >
                 {saveMessages[saveResult]}
                 {saveResult === "cancelled" || saveResult === "failed"

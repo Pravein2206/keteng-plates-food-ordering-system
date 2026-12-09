@@ -61,19 +61,21 @@ export function OrderFulfillmentPanel({
   return (
     <section
       aria-label={`Fulfillment for order ${orderId}`}
-      className="mt-4 rounded-2xl border border-[#d8d0c3] bg-white/80 p-4"
+      className="min-w-0 rounded-2xl border border-border bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold uppercase tracking-wider text-[#627269]">Fulfillment</h3>
-          <p className="mt-1 font-semibold text-[#143f31]">{getFulfillmentStatusLabel(fulfillmentStatus)}</p>
+          <p className="mt-1 font-semibold text-brand-green-dark" role="status">
+            <span key={fulfillmentStatus} className="state-enter inline-block">{getFulfillmentStatusLabel(fulfillmentStatus)}</span>
+          </p>
         </div>
         {canAdvance ? (
           <button
             type="button"
             onClick={() => void advance()}
             disabled={isSaving}
-            className="min-h-11 rounded-xl bg-[#1d5b45] px-4 text-sm font-bold text-white hover:bg-[#143f31] disabled:cursor-wait disabled:opacity-60"
+            className="touch-feedback min-h-11 w-full rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-white hover:bg-brand-green-dark disabled:cursor-wait disabled:opacity-60 sm:w-auto"
           >
             {isSaving ? "Saving…" : nextActionLabels[fulfillmentStatus]}
           </button>
@@ -86,7 +88,7 @@ export function OrderFulfillmentPanel({
         <p className="mt-2 text-sm text-[#627269]">The order has been marked as received.</p>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-3 rounded-xl border border-[#efc8b7] bg-[#fff0e5] p-3 text-sm text-[#8b3f22]">
+        <p role="alert" className="state-enter mt-3 rounded-xl border border-[#efc8b7] bg-brand-orange-soft p-3 text-sm text-[#8b3f22]">
           {error}
         </p>
       ) : null}

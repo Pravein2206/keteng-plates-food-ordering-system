@@ -28,7 +28,7 @@ function SectionCard({ section, emptyText }: { section: KitchenSection; emptyTex
   return (
     <section
       aria-labelledby={`kitchen-${section.id}`}
-      className={`rounded-3xl border p-5 sm:p-6 ${
+      className={`rounded-3xl border p-4 shadow-card sm:p-6 ${
         isWholeDay ? "border-[#b9d8c3] bg-[#f0f8f2]" : "border-[#e6dfd3] bg-white"
       }`}
     >
@@ -36,9 +36,9 @@ function SectionCard({ section, emptyText }: { section: KitchenSection; emptyTex
         <h2 id={`kitchen-${section.id}`} className="text-xl font-bold text-[#143f31]">
           {section.label}
         </h2>
-        <div className="text-sm text-[#627269]">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-text-muted">
           <p>{plural(section.verifiedOrders, "paid order")}</p>
-          {isWholeDay ? <p>{plural(totalQuantity, "item")} to prepare</p> : null}
+          {isWholeDay ? <p className="font-bold text-brand-green-dark">{plural(totalQuantity, "item")} to prepare</p> : null}
         </div>
       </div>
 
@@ -50,9 +50,9 @@ function SectionCard({ section, emptyText }: { section: KitchenSection; emptyTex
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#627269]">{group.label}</h3>
             <ul className="mt-1 divide-y divide-black/5">
               {group.items.map((item) => (
-                <li key={item.menuItemId} className="flex items-center justify-between gap-3 py-2">
+                <li key={item.menuItemId} className="flex min-h-12 items-center justify-between gap-3 py-1.5">
                   <span className="min-w-0 text-base text-[#143f31]">{item.name}</span>
-                  <span className="min-w-10 shrink-0 text-right text-3xl font-black tabular-nums text-[#143f31]">
+                  <span className="min-w-9 shrink-0 rounded-lg bg-surface-muted px-2 py-1 text-center text-2xl leading-none font-bold text-brand-green-dark tabular-nums">
                     {item.quantity}
                   </span>
                 </li>
@@ -141,9 +141,9 @@ export function KitchenTotalsView({
   }, [fetchTotals, refreshNow]);
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
-      <header className="mb-5 border-b border-[#e6dfd3] pb-5">
-        <h1 className="text-3xl font-bold tracking-tight text-[#143f31]">Kitchen totals</h1>
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+      <header className="mb-4 rounded-3xl border border-border bg-surface p-4 shadow-card sm:p-6">
+        <h1 className="text-3xl font-bold tracking-tight text-brand-green-dark">Kitchen totals</h1>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <label htmlFor="kitchen-date" className="block text-sm font-semibold text-[#143f31]">
@@ -161,20 +161,20 @@ export function KitchenTotalsView({
               className="mt-1 min-h-11 rounded-xl border border-[#d8d0c3] bg-white px-3 text-base text-[#143f31]"
             />
           </div>
-          <p className="text-sm text-[#819087]" role="status">
-            {isRefreshing ? "Refreshing…" : `Last updated ${formatTime(updatedAt)}`} ·{" "}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-muted">
+            <p role="status">{isRefreshing ? "Refreshing…" : `Last updated ${formatTime(updatedAt)}`}</p>
             <button
               type="button"
               onClick={() => void refreshNow()}
               disabled={isRefreshing}
-              className="min-h-11 underline underline-offset-4 hover:text-[#496257] disabled:opacity-60"
+              className="touch-feedback min-h-11 rounded-xl border border-border px-3 font-semibold text-brand-green hover:bg-surface-muted disabled:opacity-60"
             >
               Refresh now
             </button>
-          </p>
+          </div>
         </div>
         {refreshError ? (
-          <p role="alert" className="mt-2 text-sm text-[#a94816]">
+          <p role="alert" className="state-enter mt-2 text-sm text-brand-rust">
             {refreshError}
           </p>
         ) : null}
@@ -183,13 +183,13 @@ export function KitchenTotalsView({
       {newerTotals ? (
         <div
           role="status"
-          className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#f1e2a8] bg-[#fffbeb] px-4 py-2 text-sm text-[#875a16]"
+          className="state-enter mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#f1e2a8] bg-[#fffbeb] px-4 py-2 text-sm text-[#875a16]"
         >
           <span>Totals have changed.</span>
           <button
             type="button"
             onClick={() => show(newerTotals)}
-            className="min-h-11 font-bold underline underline-offset-4"
+            className="touch-feedback min-h-11 font-bold underline underline-offset-4"
           >
             Show latest
           </button>

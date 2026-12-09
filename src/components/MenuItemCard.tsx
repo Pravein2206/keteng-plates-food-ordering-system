@@ -1,54 +1,30 @@
 import { formatRinggit } from "@/lib/money";
+import type { PhotoMenuItem } from "@/lib/menu-photos";
 import type { MenuItem } from "@/types/menu";
 import { AddToCartControl } from "./AddToCartControl";
-import { FoodPlaceholder } from "./FoodPlaceholder";
+import { MenuItemImage } from "./MenuItemImage";
 
 // One menu item. Available items get an "Add" button (then "− 1 +").
-// Sold-out items are greyed out, labelled "Sold out" and have no add button.
-export function MenuItemCard({ item }: { item: MenuItem }) {
-  const soldOut = !item.isAvailable;
-
+// Sold-out items are labelled "Sold out" and have no add button.
+export function MenuItemCard({ item }: { item: MenuItem | PhotoMenuItem }) {
+  const hasLivePrice = "priceSen" in item;
   return (
-    <li
-      className={`group overflow-hidden rounded-3xl border bg-surface shadow-card ${
-        soldOut
-          ? "border-[#e6dfd3] opacity-75"
-          : "border-border bg-surface hover:-translate-y-1 hover:border-[#c5d5cb] hover:shadow-panel"
-      }`}
-    >
-      <div className="p-2.5 pb-0">
-        <FoodPlaceholder categoryKind={item.categoryKind} />
-      </div>
-      <div className="flex flex-col gap-5 p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="inline-flex rounded-full bg-surface-muted px-2.5 py-1 text-xs font-bold tracking-wide text-text-muted">{item.code}</p>
-            <p
-              className={`mt-3 min-h-12 text-lg font-black leading-snug ${
-                soldOut ? "text-[#819087]" : "text-[#18352b]"
-              }`}
-            >
-              {item.name}
-            </p>
-          </div>
-          <p
-            className={`shrink-0 font-bold tabular-nums ${
-              soldOut ? "text-[#819087]" : "text-[#1d5b45]"
-            }`}
-          >
-            {formatRinggit(item.priceSen)}
-          </p>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-        {soldOut ? (
-          <span className="rounded-full bg-[#eadfd8] px-3 py-1.5 text-xs font-bold text-[#8b4b36]">
-            Sold out
-          </span>
-        ) : (
-            <span className="text-xs font-semibold text-[#819087]">Made for delivery</span>
-        )}
-          {!soldOut ? <AddToCartControl item={item} /> : null}
+    <li className="menu-card grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-2xl border border-border bg-surface p-2.5 shadow-card sm:flex sm:flex-col sm:rounded-3xl sm:p-3">
+      <MenuItemImage item={item} />
+      <div className="flex min-w-0 flex-1 flex-col gap-2 px-1 py-1 sm:gap-3 sm:px-2 sm:pt-1 sm:pb-2">
+        <p className="text-xs font-semibold tracking-wide text-text-muted">{item.code}</p>
+        <h3 className="text-base leading-snug font-bold text-foreground sm:text-lg">{item.name}</h3>
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-between">
+          {hasLivePrice ? <p className="font-bold text-brand-green tabular-nums">{formatRinggit(item.priceSen)}</p> : null}
+          {!hasLivePrice ? (
+            <span className="inline-flex min-h-11 items-center rounded-full bg-surface-muted px-3 text-xs font-semibold text-text-muted">
+              Menu preview
+            </span>
+          ) : item.isAvailable ? <AddToCartControl item={item} /> : (
+            <span className="rounded-full bg-brand-orange-soft px-3 py-1.5 text-xs font-semibold text-brand-rust">
+              Sold out
+            </span>
+          )}
         </div>
       </div>
     </li>

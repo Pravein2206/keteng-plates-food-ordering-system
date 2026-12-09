@@ -34,7 +34,7 @@ const checkoutProblemMessages: Record<Exclude<CheckoutProblem, "empty">, string>
 };
 
 const inputClass =
-  "mt-2 min-h-12 w-full rounded-xl border border-[#d8d0c3] bg-[#fffdf9] px-4 text-base text-[#18352b] outline-none placeholder:text-[#9a9f99] focus:border-[#1d5b45] focus:ring-4 focus:ring-[#1d5b45]/10";
+  "mt-2 min-h-12 w-full rounded-xl border border-border bg-[#fffdf9] px-4 text-base text-foreground outline-none placeholder:text-[#68786e] focus:border-brand-green focus:ring-4 focus:ring-brand-green/15 aria-invalid:border-brand-rust aria-invalid:focus:ring-brand-rust/15";
 
 const initialFormValues: DeliveryFormValues = {
   fullName: "",
@@ -228,7 +228,7 @@ export function CheckoutView({
   if (isOpeningPayment) {
     return (
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10">
-        <p role="status" className="text-[#627269]">
+        <p role="status" className="state-enter rounded-xl border border-border bg-surface px-4 py-3 font-semibold text-brand-green">
           Order placed. Opening payment…
         </p>
       </main>
@@ -295,8 +295,7 @@ export function CheckoutView({
         <Link href="/cart" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-[#1d5b45] hover:bg-[#f3efe7]">
           ← <span className="ml-2">Back to cart</span>
         </Link>
-        <p className="mt-6 text-sm font-bold text-brand-orange">Almost there</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#143f31]">Delivery details</h1>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight text-brand-green-dark sm:text-4xl">Delivery details</h1>
         <p className="mt-2 text-sm leading-6 text-[#627269]">
           Add your contact details and choose an available delivery batch.
         </p>
@@ -304,10 +303,9 @@ export function CheckoutView({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <form id="checkout-details" onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-          <section className="rounded-3xl border border-[#e6dfd3] bg-white p-5 shadow-[0_10px_30px_rgba(20,63,49,0.06)] sm:p-7">
-            <p className="text-sm font-bold text-brand-orange">Customer information</p>
-            <h2 className="mt-1 text-xl font-black text-[#143f31]">Your details</h2>
-            <div className="mt-4 flex flex-col gap-4">
+          <section className="rounded-3xl border border-border bg-surface p-4 shadow-card sm:p-6">
+            <h2 className="text-xl font-bold text-brand-green-dark">Your details</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="full-name" className="font-medium">
                   Full name
@@ -325,7 +323,7 @@ export function CheckoutView({
                   className={inputClass}
                 />
                 {errors.fullName ? (
-                  <p id="full-name-error" className="mt-1 text-sm text-[#a94816]">
+                  <p id="full-name-error" className="state-enter mt-1 text-sm text-brand-rust">
                     {errors.fullName}
                   </p>
                 ) : null}
@@ -350,13 +348,13 @@ export function CheckoutView({
                   className={inputClass}
                 />
                 {errors.phoneNumber ? (
-                  <p id="phone-number-error" className="mt-1 text-sm text-[#a94816]">
+                  <p id="phone-number-error" className="state-enter mt-1 text-sm text-brand-rust">
                     {errors.phoneNumber}
                   </p>
                 ) : null}
               </div>
 
-              <div>
+              <div className="sm:col-span-2">
                 <label htmlFor="delivery-address" className="font-medium">
                   Delivery address
                 </label>
@@ -374,7 +372,7 @@ export function CheckoutView({
                   className={`${inputClass} py-3`}
                 />
                 {errors.address ? (
-                  <p id="delivery-address-error" className="mt-1 text-sm text-[#a94816]">
+                  <p id="delivery-address-error" className="state-enter mt-1 text-sm text-brand-rust">
                     {errors.address}
                   </p>
                 ) : null}
@@ -384,24 +382,21 @@ export function CheckoutView({
 
           <fieldset
             aria-describedby={errors.batchId ? "batch-error" : undefined}
-            className="rounded-3xl border border-[#e6dfd3] bg-white p-5 shadow-[0_10px_30px_rgba(20,63,49,0.06)] sm:p-7"
+            className="rounded-3xl border border-border bg-surface p-4 shadow-card sm:p-6"
           >
-            <legend className="px-1 text-lg font-black text-[#143f31]">Delivery batch</legend>
-            <p className="mt-1 text-sm text-[#627269]">
-              Delivery times and order cut-offs are awaiting restaurant confirmation.
-            </p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <legend className="px-1 text-lg font-bold text-brand-green-dark">Delivery batch</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
               {deliveryBatches.map((batch) => {
                 const availability = getDeliveryBatchAvailability(batch, now);
                 const isSelected = values.batchId === batch.id;
                 return (
                   <label
                     key={batch.id}
-                    className={`flex min-h-16 items-center gap-3 rounded-2xl border p-4 ${
+                    className={`flex min-h-16 items-center gap-3 rounded-2xl border p-4 transition-colors ${
                       availability.available
                         ? "cursor-pointer border-[#c5d5cb] bg-[#fffdf9] hover:border-[#1d5b45] hover:bg-[#edf5ef]"
                         : "cursor-not-allowed border-[#e6dfd3] bg-[#f3efe7] text-[#819087]"
-                    } ${isSelected ? "ring-2 ring-[#e87932]" : ""}`}
+                    } ${isSelected ? "border-brand-green bg-[#edf5ef] ring-1 ring-brand-green" : ""}`}
                   >
                     <input
                       type="radio"
@@ -412,9 +407,9 @@ export function CheckoutView({
                       disabled={!availability.available}
                       onChange={() => updateValue("batchId", batch.id)}
                       aria-describedby={`batch-status-${batch.id}`}
-                      className="size-4 accent-[#1d5b45]"
+                      className="size-4 shrink-0 accent-brand-green"
                     />
-                    <span className="flex flex-1 items-center justify-between gap-2">
+                    <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2">
                       <span className="font-medium">{batch.label}</span>
                       <span id={`batch-status-${batch.id}`} className="text-xs">
                         {getBatchMessage(availability.reason)}
@@ -425,7 +420,7 @@ export function CheckoutView({
               })}
             </div>
             {errors.batchId ? (
-              <p id="batch-error" role="alert" className="mt-2 text-sm text-[#a94816]">
+              <p id="batch-error" role="alert" className="state-enter mt-2 text-sm text-brand-rust">
                 {errors.batchId}
               </p>
             ) : null}
@@ -434,13 +429,13 @@ export function CheckoutView({
           <button
             type="submit"
             disabled={!isCartValid}
-            className="hidden min-h-12 rounded-xl bg-[#1d5b45] px-5 font-bold text-white hover:bg-[#143f31] disabled:cursor-not-allowed disabled:bg-[#e8e2d9] disabled:text-[#9a9f99] sm:flex sm:items-center sm:justify-center"
+            className="touch-feedback hidden min-h-12 rounded-xl bg-brand-green px-5 font-bold text-white hover:bg-brand-green-dark disabled:cursor-not-allowed disabled:bg-[#e8e2d9] disabled:text-[#9a9f99] sm:flex sm:items-center sm:justify-center"
           >
             Review delivery details
           </button>
 
           {checkoutData ? (
-            <div className="flex flex-col gap-3">
+            <div className="state-enter flex flex-col gap-3">
               <p
                 role="status"
                 className="rounded-xl border border-[#f1d0a6] bg-[#fff8e9] p-3 text-sm text-[#875a16]"
@@ -452,7 +447,7 @@ export function CheckoutView({
                 type="button"
                 onClick={handlePlaceOrder}
                 disabled={isSubmitting}
-                className="min-h-12 rounded-xl bg-[#e87932] px-5 font-semibold text-white hover:bg-[#c85e1e] disabled:cursor-wait disabled:opacity-60"
+                className="touch-feedback min-h-12 rounded-xl bg-brand-green px-5 font-semibold text-white hover:bg-brand-green-dark disabled:cursor-wait disabled:opacity-60"
               >
                 {isSubmitting ? "Submitting order…" : "Place order"}
               </button>
@@ -461,7 +456,7 @@ export function CheckoutView({
           {submissionError ? (
             <div
               role="alert"
-              className="rounded-xl border border-[#efc8b7] bg-[#fff0e5] p-3 text-sm text-[#8b3f22]"
+              className="state-enter rounded-xl border border-[#efc8b7] bg-brand-orange-soft p-3 text-sm text-[#8b3f22]"
             >
               <p>{submissionError}</p>
               {isIdempotencyConflict ? (
@@ -548,7 +543,7 @@ export function CheckoutView({
             form="checkout-details"
             disabled={!isCartValid}
             aria-label="Review delivery details on mobile"
-            className="mx-auto flex min-h-12 w-full max-w-md items-center justify-center rounded-xl bg-brand-green px-5 font-bold text-white shadow-card disabled:bg-[#e8e2d9] disabled:text-[#9a9f99]"
+            className="touch-feedback mx-auto flex min-h-12 w-full max-w-md items-center justify-center rounded-xl bg-brand-green px-5 font-bold text-white shadow-card disabled:bg-[#e8e2d9] disabled:text-[#9a9f99]"
           >
             Review delivery details
           </button>
@@ -560,7 +555,7 @@ export function CheckoutView({
             onClick={handlePlaceOrder}
             disabled={isSubmitting}
             aria-label="Place order on mobile"
-            className="mx-auto flex min-h-12 w-full max-w-md items-center justify-center rounded-xl bg-brand-orange px-5 font-bold text-white shadow-card disabled:cursor-wait disabled:opacity-60"
+            className="touch-feedback mx-auto flex min-h-12 w-full max-w-md items-center justify-center rounded-xl bg-brand-green px-5 font-bold text-white shadow-card hover:bg-brand-green-dark disabled:cursor-wait disabled:opacity-60"
           >
             {isSubmitting ? "Submitting order…" : "Place order"}
           </button>

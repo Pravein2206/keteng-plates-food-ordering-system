@@ -31,6 +31,18 @@ describe("MenuItemCard", () => {
     expect(screen.queryByText("Sold out")).toBeNull();
   });
 
+  test("renders a verified dish photo with an accessible description", () => {
+    renderCard(makeItem({ code: "M6", name: "Nasi Ayam Korean Cheese" }));
+    const image = screen.getByRole("img", { name: "Photo of Nasi Ayam Korean Cheese" });
+    expect(decodeURIComponent(image.getAttribute("src") ?? "")).toContain("/menu-images/NasiAyamKoreaCheesy.jpeg");
+  });
+
+  test("keeps the food placeholder for a similar add-on without a photo", () => {
+    renderCard(makeItem({ code: "MY3", name: "Ayam Korea Cheesy", categoryKind: "add_on" }));
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.getByText("Add-on").closest("[aria-hidden=true]")).not.toBeNull();
+  });
+
   // US01 AC2: sold-out items say "Sold out" and cannot be added.
   test("shows 'Sold out' for an unavailable item", () => {
     renderCard(soldOut);

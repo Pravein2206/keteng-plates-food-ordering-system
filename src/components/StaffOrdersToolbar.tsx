@@ -98,30 +98,30 @@ export function StaffOrdersToolbar({
             className="mt-1 min-h-11 rounded-xl border border-[#d8d0c3] bg-white px-3 text-base text-[#143f31]"
           />
         </div>
-        <p className="text-sm text-[#819087]" role="status">
-          {isRefreshing ? "Refreshing…" : `Last updated ${formatTime(loadedAt)}`} ·{" "}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-muted">
+          <p role="status">{isRefreshing ? "Refreshing…" : `Last updated ${formatTime(loadedAt)}`}</p>
           <button
             type="button"
             onClick={refresh}
             disabled={isRefreshing}
-            className="min-h-11 underline underline-offset-4 hover:text-[#496257] disabled:opacity-60"
+            className="touch-feedback min-h-11 rounded-xl border border-border px-3 font-semibold text-brand-green hover:bg-surface-muted disabled:opacity-60"
           >
             Refresh now
           </button>
-        </p>
+        </div>
       </div>
 
       {hasChanges ? (
         <div
           role="status"
-          className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#f1e2a8] bg-[#fffbeb] px-4 py-2 text-sm text-[#875a16]"
+          className="state-enter mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#f1e2a8] bg-[#fffbeb] px-4 py-2 text-sm text-[#875a16]"
         >
           <span>New orders or changes.</span>
           <button
             type="button"
             onClick={refresh}
             disabled={isRefreshing}
-            className="min-h-11 font-bold underline underline-offset-4 disabled:opacity-60"
+            className="touch-feedback min-h-11 font-bold underline underline-offset-4 disabled:opacity-60"
           >
             Show latest
           </button>

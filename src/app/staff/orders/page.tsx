@@ -41,9 +41,9 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
   if (orders === null) redirect("/staff/login");
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
-      <header className="mb-6 border-b border-[#e6dfd3] pb-5">
-        <h1 className="text-3xl font-bold tracking-tight text-[#143f31]">Orders</h1>
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+      <header className="mb-4 rounded-3xl border border-border bg-surface p-4 shadow-card sm:p-6">
+        <h1 className="text-3xl font-bold tracking-tight text-brand-green-dark">Orders</h1>
         <StaffOrdersToolbar
           key={now.toISOString()}
           date={date}
@@ -54,8 +54,8 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
         />
       </header>
 
-      <nav aria-label="Filter by payment status" className="-mx-4 mb-6 overflow-x-auto px-4">
-        <ul className="flex gap-2">
+      <nav aria-label="Filter by payment status" className="mb-4">
+        <ul className="flex flex-wrap gap-2">
           {filters.map((filter) => {
             const isActive = filter.status === status;
             return (
@@ -88,7 +88,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
           {orders.map((order) => (
             <li
               key={order.id}
-              className={`rounded-3xl border p-5 shadow-[0_10px_30px_rgba(20,63,49,0.07)] sm:p-6 ${cardColours[order.payment_status]}`}
+              className={`rounded-3xl border p-4 shadow-card sm:p-6 ${cardColours[order.payment_status]}`}
             >
               <article aria-labelledby={`order-${order.id}`}>
                 <header className="flex flex-wrap items-start justify-between gap-2">
@@ -104,7 +104,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                   </div>
                   <p className="font-bold tabular-nums text-[#1d5b45]">{formatRinggit(order.total_sen)}</p>
                 </header>
-                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
                   <div className="rounded-xl bg-white/70 p-3">
                     <dt className="text-xs font-bold uppercase tracking-wider text-[#627269]">Customer</dt>
                     <dd>{order.customer_full_name}</dd>
@@ -137,27 +137,29 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                     </li>
                   ))}
                 </ul>
-                {order.fulfillment_status ? (
-                  <OrderFulfillmentPanel
-                    orderId={order.id}
-                    paymentStatus={order.payment_status}
-                    fulfillmentStatus={order.fulfillment_status}
+                <div className="mt-4 grid items-start gap-3 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+                  <PaymentReviewPanel
+                    order={{
+                      id: order.id,
+                      reference: order.reference,
+                      totalSen: order.total_sen,
+                      phoneNumber: order.phone_number,
+                      paymentStatus: order.payment_status,
+                      fulfillmentStatus: order.fulfillment_status,
+                      paymentReference: order.payment_reference,
+                      rejectionReason: order.rejection_reason,
+                      rejectionNote: order.rejection_note,
+                      customerMessagedAt: order.customer_messaged_at,
+                    }}
                   />
-                ) : null}
-                <PaymentReviewPanel
-                  order={{
-                    id: order.id,
-                    reference: order.reference,
-                    totalSen: order.total_sen,
-                    phoneNumber: order.phone_number,
-                    paymentStatus: order.payment_status,
-                    fulfillmentStatus: order.fulfillment_status,
-                    paymentReference: order.payment_reference,
-                    rejectionReason: order.rejection_reason,
-                    rejectionNote: order.rejection_note,
-                    customerMessagedAt: order.customer_messaged_at,
-                  }}
-                />
+                  {order.fulfillment_status ? (
+                    <OrderFulfillmentPanel
+                      orderId={order.id}
+                      paymentStatus={order.payment_status}
+                      fulfillmentStatus={order.fulfillment_status}
+                    />
+                  ) : null}
+                </div>
               </article>
             </li>
           ))}

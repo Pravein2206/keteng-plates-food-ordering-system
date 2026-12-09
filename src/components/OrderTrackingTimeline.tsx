@@ -20,7 +20,7 @@ export function OrderTrackingTimeline({
   return (
     <section
       aria-labelledby="order-progress-heading"
-      className="rounded-3xl border border-[#d8d0c3] bg-white p-5 sm:p-6"
+      className="rounded-3xl border border-border bg-surface p-4 shadow-card sm:p-6"
     >
       <header className="mb-4">
         <h2 id="order-progress-heading" className="text-xl font-bold text-[#143f31]">
@@ -30,7 +30,7 @@ export function OrderTrackingTimeline({
           Payment status: {getPaymentTrackingLabel(paymentStatus)}
         </p>
       </header>
-      <ol aria-label="Order progress stages" className="space-y-3">
+      <ol aria-label="Order progress stages" className="relative space-y-1 before:absolute before:inset-y-6 before:left-7 before:w-px before:bg-border">
         {CUSTOMER_PROGRESS_STAGES.map((stage, index) => {
           const isCurrent = index === activeIndex;
           const isComplete = index < activeIndex || (isCurrent && isOrderComplete);
@@ -38,13 +38,13 @@ export function OrderTrackingTimeline({
             <li
               key={stage.id}
               aria-current={isCurrent ? "step" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 ${
-                isCurrent ? "bg-[#edf5ef] text-[#143f31]" : "text-[#627269]"
+              className={`relative grid min-h-12 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-xl px-3 py-2 transition-colors duration-200 sm:gap-x-3 ${
+                isCurrent ? "bg-[#edf5ef] text-brand-green-dark" : "text-text-muted"
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors duration-200 ${
                   isComplete
                     ? "bg-[#1d5b45] text-white"
                     : isCurrent
@@ -56,7 +56,7 @@ export function OrderTrackingTimeline({
               </span>
               <span className={isCurrent ? "font-bold" : "font-medium"}>{stage.label}</span>
               {isCurrent ? (
-                <span className="ml-auto text-xs font-semibold">
+                <span className="state-enter rounded-full bg-surface px-2 py-1 text-xs font-semibold text-brand-green-dark">
                   {isOrderComplete ? "Completed" : "Current"}
                 </span>
               ) : null}
@@ -65,9 +65,10 @@ export function OrderTrackingTimeline({
         })}
       </ol>
       {isOrderComplete ? (
-        <p className="mt-4 rounded-xl bg-[#edf5ef] px-3 py-2 text-sm text-[#143f31]">
-          Thanks for ordering from Keteng Plates. Enjoy your meal!
-        </p>
+        <div role="status" className="state-enter mt-4 flex items-center gap-3 rounded-2xl border border-[#b9d8c3] bg-[#edf5ef] p-4 text-brand-green-dark">
+          <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-green font-bold text-white">✓</span>
+          <p className="text-sm leading-relaxed font-semibold">Thanks for ordering from Keteng Plates. Enjoy your meal!</p>
+        </div>
       ) : null}
     </section>
   );
