@@ -12,22 +12,22 @@ describe("customer order progress", () => {
     ["pending_review", "not_started", "waiting_for_payment"],
     ["rejected", "not_started", "waiting_for_payment"],
     ["verified", "not_started", "payment_confirmed"],
-    ["verified", "preparing", "preparing"],
-    ["verified", "ready_for_delivery", "ready_for_delivery"],
-    ["verified", "out_for_delivery", "out_for_delivery"],
-    ["verified", "received_by_customer", "received_by_customer"],
+    ["verified", "preparing", "payment_confirmed"],
+    ["verified", "ready_for_delivery", "payment_confirmed"],
+    ["verified", "out_for_delivery", "delivering"],
+    ["verified", "received_by_customer", "delivered"],
+    ["verified", "delivering", "delivering"],
+    ["verified", "delivered", "delivered"],
   ] as const)("maps %s/%s to %s", (paymentStatus, fulfillmentStatus, expectedStage) => {
     expect(getCustomerProgressStage(paymentStatus, fulfillmentStatus)).toBe(expectedStage);
   });
 
-  test("provides all six customer-facing milestone labels in order", () => {
+  test("provides all four customer-facing milestone labels in order", () => {
     expect(CUSTOMER_PROGRESS_STAGES.map(({ label }) => label)).toEqual([
       "Waiting for Payment",
       "Payment Confirmed",
-      "Preparing",
-      "Ready for Delivery",
-      "Out for Delivery",
-      "Received by Customer",
+      "Delivering",
+      "Delivered",
     ]);
   });
 
@@ -41,16 +41,17 @@ describe("customer order progress", () => {
 
 describe("next fulfillment transition", () => {
   test.each([
-    ["not_started", "preparing"],
-    ["preparing", "ready_for_delivery"],
-    ["ready_for_delivery", "out_for_delivery"],
-    ["out_for_delivery", "received_by_customer"],
+    ["not_started", "delivering"],
+    ["preparing", "delivering"],
+    ["ready_for_delivery", "delivering"],
+    ["out_for_delivery", "delivered"],
+    ["delivering", "delivered"],
   ] as const)("allows %s to advance only to %s", (current, next) => {
     expect(getNextFulfillmentStatus(current)).toBe(next);
   });
 
   test("does not allow a skipped stage or any transition after receipt", () => {
-    expect(getNextFulfillmentStatus("not_started")).not.toBe("ready_for_delivery");
+    expect(getNextFulfillmentStatus("delivered")).toBeNull();
     expect(getNextFulfillmentStatus("received_by_customer")).toBeNull();
   });
 });

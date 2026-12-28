@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useCart } from "./CartProvider";
 import { StaffHeader } from "./StaffHeader";
+import { RiderHeader } from "./RiderHeader";
 import { UiIcon } from "./UiIcon";
 
 export function SiteHeader() {
@@ -13,7 +14,10 @@ export function SiteHeader() {
   const { lines } = useCart();
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
 
-  // Staff pages get their own header (Orders · Kitchen · Sales · Menu · Sign out).
+  if (pathname === "/rider" || pathname?.startsWith("/rider/")) {
+    return <RiderHeader pathname={pathname} />;
+  }
+
   if (pathname === "/staff" || pathname?.startsWith("/staff/")) {
     return <StaffHeader pathname={pathname} />;
   }

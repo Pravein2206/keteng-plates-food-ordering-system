@@ -37,6 +37,7 @@ describe("SiteHeader", () => {
     renderHeaderAt("/staff/kitchen");
     const nav = screen.getByRole("navigation", { name: "Staff navigation" });
     expect(screen.getByRole("link", { name: "Orders" }).getAttribute("href")).toBe("/staff/orders");
+    expect(screen.getByRole("link", { name: "Dispatch" }).getAttribute("href")).toBe("/staff/dispatch");
     expect(screen.getByRole("link", { name: "Kitchen" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Sales" }).getAttribute("href")).toBe("/staff/sales");
     expect(screen.getByRole("link", { name: "Menu" }).getAttribute("href")).toBe("/staff/menu");
@@ -44,6 +45,13 @@ describe("SiteHeader", () => {
     expect(nav.textContent).not.toMatch(/Order now/);
     expect(screen.queryByRole("navigation", { name: "Primary navigation" })).toBeNull();
     expect(screen.getByRole("link", { name: "Keteng Plates staff home" }).getAttribute("href")).toBe("/staff/orders");
+  });
+
+  test("rider pages have a separate header with no staff controls", () => {
+    renderHeaderAt("/rider");
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeDefined();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Orders" })).toBeNull();
   });
 
   test("the staff sign-in page shows the logo only", () => {

@@ -8,6 +8,7 @@ import { StaffLogoutButton } from "./StaffLogoutButton";
 const STAFF_LINKS = [
   { href: "/staff/orders", label: "Orders" },
   { href: "/staff/kitchen", label: "Kitchen" },
+  { href: "/staff/dispatch", label: "Dispatch" },
   { href: "/staff/sales", label: "Sales" },
   { href: "/staff/menu", label: "Menu" },
 ];
@@ -34,7 +35,7 @@ export function StaffHeader({ pathname }: { pathname: string }) {
           <>
             <nav
               aria-label="Staff navigation"
-              className="order-last -mx-3 flex w-full items-center sm:order-none sm:mr-0 sm:ml-auto sm:w-auto sm:gap-1"
+              className="order-last -mx-3 flex w-full flex-wrap items-center sm:order-none sm:mr-0 sm:ml-auto sm:w-auto sm:gap-1"
             >
               {STAFF_LINKS.map((link) => {
                 const isActive = pathname === link.href;

@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isFulfillmentStatus, type FulfillmentStatus } from "@/lib/order-tracking";
+import type { DeliveryUpdate } from "@/lib/order-tracking";
 
 export class FulfillmentTransitionConflictError extends Error {
   constructor() {
-    super("This order's progress changed or payment is not confirmed. Refresh the orders list.");
+    super("This order’s progress changed or payment is unconfirmed. The queue is refreshing.");
     this.name = "FulfillmentTransitionConflictError";
   }
 }
@@ -25,8 +25,8 @@ export class FulfillmentUpdateError extends Error {
 export async function advanceOrderFulfillment(
   client: SupabaseClient,
   orderId: number,
-  nextStatus: FulfillmentStatus,
-): Promise<FulfillmentStatus> {
+  nextStatus: DeliveryUpdate,
+): Promise<DeliveryUpdate> {
   const { data, error } = await client.rpc("advance_order_fulfillment", {
     p_order_id: orderId,
     p_next_status: nextStatus,
@@ -43,6 +43,6 @@ export async function advanceOrderFulfillment(
     if (error.message === "Not allowed") throw new FulfillmentAccessError();
     throw new FulfillmentUpdateError();
   }
-  if (!isFulfillmentStatus(data)) throw new FulfillmentUpdateError();
-  return data;
+  if (data !== nextStatus) throw new FulfillmentUpdateError();
+  return nextStatus;
 }

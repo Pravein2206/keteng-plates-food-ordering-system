@@ -65,6 +65,22 @@ describe("customer PDF", () => {
     expect((await customer({ reference: "KP-GUESS", customerAccessToken: token })).status).toBe(404);
   });
 
+  test.each(["0001", "10000"])("uses %s for both PDF copies and keeps the receipt staff-only", async (reference) => {
+    const saved = { ...order, reference };
+    rpc.mockResolvedValue({ data: saved, error: null });
+    maybeSingle.mockResolvedValue({ data: saved, error: null });
+    const customerCopy = await customer({ reference, customerAccessToken: token });
+    expect(rpc).toHaveBeenCalledWith("get_customer_order_summary", {
+      p_order_reference: reference, p_customer_access_token: token,
+    });
+    expect(customerCopy.headers.get("Content-Disposition")).toContain(`keteng-plates-${reference}.pdf`);
+    expect(await body(customerCopy)).not.toContain("/Subtype /Image");
+    expect(downloadReceipt).not.toHaveBeenCalled();
+    const staffCopy = await staff();
+    expect(staffCopy.headers.get("Content-Disposition")).toContain(`keteng-plates-${reference}.pdf`);
+    expect(await body(staffCopy)).toContain("/Subtype /Image");
+  });
+
   test("never includes the private receipt", async () => {
     const pdf = await body(await customer({ reference: order.reference, customerAccessToken: token }));
     expect(pdf).not.toContain("/Subtype /Image");

@@ -94,7 +94,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
               <article aria-labelledby={`order-${order.id}`}>
                 <header className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h2 id={`order-${order.id}`} className="text-lg font-semibold">
+                    <h2 id={`order-${order.id}`} className="wrap-anywhere text-lg font-semibold">
                       {order.reference}
                     </h2>
                     <p className="text-sm text-[#627269]">
@@ -162,6 +162,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                   />
                   {order.fulfillment_status ? (
                     <OrderFulfillmentPanel
+                      key={order.fulfillment_status}
                       orderId={order.id}
                       paymentStatus={order.payment_status}
                       fulfillmentStatus={order.fulfillment_status}

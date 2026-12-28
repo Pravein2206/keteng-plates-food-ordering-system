@@ -2,6 +2,7 @@
 // Returns the customer's order summary PDF. It is a POST so the secret token
 // never appears in a web address, browser history or server log.
 import { isCustomerAccessToken } from "@/lib/customer-access";
+import { isOrderReference } from "@/lib/order-reference";
 import { orderSummaryPdfResponse } from "@/lib/order-summary-pdf";
 import { getCustomerOrderSummary } from "@/lib/supabase/order-summary-store";
 import { createClient } from "@/lib/supabase/server";
@@ -22,7 +23,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const order = await getCustomerOrderSummary(await createClient(), reference, customerAccessToken);
+    const order = isOrderReference(reference)
+      ? await getCustomerOrderSummary(await createClient(), reference, customerAccessToken)
+      : null;
     // Same answer for a wrong reference and a wrong token, so neither can be guessed.
     if (!order) return failure("We could not confirm access to this order on this phone.", 404);
     return await orderSummaryPdfResponse(order);

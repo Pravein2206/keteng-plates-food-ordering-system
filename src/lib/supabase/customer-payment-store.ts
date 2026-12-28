@@ -5,6 +5,7 @@ import {
   type RejectionReason,
 } from "@/lib/payment-receipt";
 import { isCustomerAccessToken } from "@/lib/customer-access";
+import { isOrderReference } from "@/lib/order-reference";
 import type { SavedOrder } from "@/lib/pending-order";
 
 export type CustomerPaymentStatus = Pick<
@@ -28,7 +29,7 @@ export async function getCustomerPaymentStatus(
   orderReference: string,
   customerAccessToken: string,
 ): Promise<CustomerPaymentStatus | null> {
-  if (!isCustomerAccessToken(customerAccessToken)) {
+  if (!isOrderReference(orderReference) || !isCustomerAccessToken(customerAccessToken)) {
     throw new CustomerPaymentStatusError();
   }
 

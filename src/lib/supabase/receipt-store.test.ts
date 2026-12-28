@@ -61,6 +61,22 @@ describe("uploadPaymentReceipt", () => {
     ]);
   });
 
+  test("preserves leading zeros in the storage folder and both RPCs", async () => {
+    const { client, rpc, upload } = fakeClient();
+    await uploadPaymentReceipt(client, { ...input, orderReference: "0001" });
+    expect(upload.mock.calls[0][0]).toMatch(/^0001\//);
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_order_reference: "0001" });
+    expect(rpc.mock.calls[1][1]).toMatchObject({ p_order_reference: "0001", p_payment_reference: "BANK1234" });
+  });
+
+  test("rejects path-like references before requesting a grant", async () => {
+    const { client, rpc } = fakeClient();
+    await expect(uploadPaymentReceipt(client, { ...input, orderReference: "0001/.." })).rejects.toBeInstanceOf(
+      ReceiptUploadError,
+    );
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   test("does not upload when the customer token is unauthorized", async () => {
     const { client, upload, rpc } = fakeClient({ grantError: "Not allowed" });
     await expect(uploadPaymentReceipt(client, input)).rejects.toBeInstanceOf(ReceiptUploadError);

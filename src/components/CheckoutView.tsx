@@ -19,6 +19,7 @@ import { buildCartLines, getCheckoutProblems, type CheckoutProblem } from "@/lib
 import { calculateCartTotal } from "@/lib/cart-total";
 import { formatRinggit } from "@/lib/money";
 import { isIdempotencyKey } from "@/lib/order-submission";
+import { isOrderReference } from "@/lib/order-reference";
 import {
   createCustomerAccessToken,
   isCustomerAccessToken,
@@ -184,7 +185,7 @@ export function CheckoutView({
         typeof result !== "object" ||
         result === null ||
         !("reference" in result) ||
-        typeof result.reference !== "string" ||
+        !isOrderReference(result.reference) ||
         !("totalSen" in result) ||
         typeof result.totalSen !== "number" ||
         !Number.isSafeInteger(result.totalSen) ||

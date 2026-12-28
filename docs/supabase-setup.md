@@ -255,7 +255,8 @@ stay outside the response. The QR payment and private receipt upload continue th
 
 ### Sprint 3: order PDF, sales totals and menu editing (migrations 0010 and 0011)
 
-**Tell the team before running these.** Run each file once, in this order, after 0009:
+**Shared Supabase:** PR #80 reports that 0010 and 0011 were applied on 28 December 2026.
+Do not rerun either file there. For a new isolated project, run these once after 0009:
 
 1. `supabase/migrations/0010_order_reports.sql` adds two read-only functions: the customer's own
    order summary for the PDF, and sales totals for a month or year.
@@ -276,6 +277,83 @@ change shows an error.
    the new total before ordering.
 4. Mark an item sold out, check that it cannot be ordered, then restore it.
 5. Verify a payment. Check that the total on **Sales** goes up by exactly that order's total.
+
+## Sequential order references (Sprint 3)
+
+The order reference is a string. Keep existing `KP-` codes, including the original UUID
+format. New references start at `0001`, use at least four digits and grow past `9999`.
+Use the stored value directly in receipts, tracking, rider search and PDF exports.
+The bank transaction reference remains separate. Customer access still requires the
+matching token and staff review still uses the internal order ID.
+
+Before applying `0012_sequential_order_references.sql`, verify the live schema and
+functions through 0011, including the expected-total checkout RPC. Ensure all checkout
+clients accept both formats. Check the live numeric range with a read-only query.
+
+```sql
+select count(*) as numeric_references
+from public.orders
+where reference ~ '^[0-9]+$';
+```
+
+The migration stops if the count is nonzero. Reconcile any existing numeric references
+before proceeding. The counter increments in the order transaction and rolls back on
+failure. The existing unique constraint remains in force.
+
+## Simplified delivery tracking (Sprint 3)
+
+Migration `0013_simplified_delivery_tracking.sql` updates the transition rules from 0009.
+Coordinate the database and staff application rollout so both accept the new actions.
+Verified orders advance from `not_started` directly to `delivering` and then `delivered`.
+Staff can request these updates. After 0014, assigned riders can also update their orders.
+A duplicate or stale request returns a conflict
+and refreshes the staff queue. Payment verification and receipt review remain separate.
+
+The migration preserves original rows, timestamps and actors. The app shows `preparing`
+and `ready_for_delivery` as Awaiting dispatch, `out_for_delivery` as Delivering and
+`received_by_customer` as Delivered. Only a subsequent valid transition updates the
+last fulfillment timestamp and actor. Existing payment undo restrictions still apply.
+
+## Rider deliveries (Sprint 3)
+
+Apply `0014_rider_deliveries.sql` after 0013. Each rider signs in at `/rider/login`
+with an individual Supabase Auth account whose trusted `app_metadata.role` is
+`rider`. The server checks the session and role on the page and every request.
+The database checks the same role, token expiry and assignment before returning
+delivery details. Keep staff access separate.
+
+US08 assigns and reassigns `orders.rider_id` using the rider's Auth user ID.
+Existing orders start unassigned. Only verified orders assigned to the signed-in
+rider are visible by exact reference. Missing, unpaid and out-of-scope orders all
+return the same result. The database limits each rider to 15 lookups and updates
+combined per minute. Delivery completion requires explicit confirmation.
+
+The shared fulfillment trigger records the last actor and time. The private
+`rider_delivery_events` table retains each successful rider action. Payment review,
+receipt access and menu changes remain staff-only.
+
+## Staff dispatch (US08)
+
+Apply `0015_staff_dispatch.sql` after 0014. Staff use `/staff/dispatch` to select
+a Malaysia calendar day. The dashboard groups verified, undelivered orders by
+saved batch ID and trimmed address. It retains the original address, instructions
+and batch label. The rider list uses active Auth accounts with the trusted rider
+role and shows their email to staff.
+
+The assignment RPC locks eligible orders and checks the expected order IDs,
+riders and delivery states before updating only `orders.rider_id`. A changed
+group or stale assignment requires a refresh. Riders gain or lose access on
+their next request. Verify the live Auth schema and both staff and rider accounts
+before rollout.
+
+For local verification, install the `pg` client outside the app and make it available
+through `NODE_PATH`. Set `PGPORT` to a disposable loopback PostgreSQL cluster with
+`pgcrypto` and run the following with Node 24. Each suite creates and drops a test
+database with synthetic orders and simulated Supabase auth and storage interfaces.
+
+```sh
+node --test supabase/dev/test-order-references.mjs supabase/dev/test-delivery-tracking.mjs supabase/dev/test-rider-deliveries.mjs supabase/dev/test-staff-dispatch.mjs supabase/dev/test-sprint3-integration.mjs
+```
 
 ## Good to know
 

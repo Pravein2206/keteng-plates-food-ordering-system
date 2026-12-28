@@ -53,6 +53,18 @@ describe("POST /api/orders", () => {
     );
   });
 
+  test("keeps the same numeric reference on a retry after a price change", async () => {
+    rpc.mockResolvedValueOnce({ data: [{ outcome: "created", order_reference: "0001", total_sen: 1700 }], error: null });
+    rpc.mockResolvedValueOnce({ data: [{ outcome: "duplicate", order_reference: "0001", total_sen: 1700 }], error: null });
+    for (const expectedTotalSen of [1700, 1900]) {
+      const response = await POST(request(customerAccessToken, { expectedTotalSen }));
+      expect(await response.json()).toMatchObject({ reference: "0001", totalSen: 1700 });
+      expect(rpc).toHaveBeenLastCalledWith("submit_order_with_expected_total", expect.objectContaining({
+        p_idempotency_key: idempotencyKey, p_customer_access_token: customerAccessToken, p_expected_total_sen: expectedTotalSen,
+      }));
+    }
+  });
+
   test("still takes orders when migration 0011 is not applied yet", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "Could not find the function" } });
     rpc.mockResolvedValueOnce({

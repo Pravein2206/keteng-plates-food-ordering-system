@@ -1,6 +1,7 @@
 import {
   CUSTOMER_PROGRESS_STAGES,
   getCustomerProgressStage,
+  getFulfillmentStatusLabel,
   getPaymentTrackingLabel,
   type FulfillmentStatus,
 } from "@/lib/order-tracking";
@@ -15,7 +16,7 @@ export function OrderTrackingTimeline({
 }) {
   const activeStage = getCustomerProgressStage(paymentStatus, fulfillmentStatus);
   const activeIndex = CUSTOMER_PROGRESS_STAGES.findIndex((stage) => stage.id === activeStage);
-  const isOrderComplete = activeStage === "received_by_customer";
+  const isOrderComplete = activeStage === "delivered";
 
   return (
     <section
@@ -28,6 +29,7 @@ export function OrderTrackingTimeline({
         </h2>
         <p className="mt-1 text-sm font-semibold text-[#496257]">
           Payment status: {getPaymentTrackingLabel(paymentStatus)}
+          {activeStage === "payment_confirmed" ? ` · ${getFulfillmentStatusLabel(fulfillmentStatus)}` : null}
         </p>
       </header>
       <ol aria-label="Order progress stages" className="relative space-y-1 before:absolute before:inset-y-6 before:left-7 before:w-px before:bg-border">
@@ -38,7 +40,7 @@ export function OrderTrackingTimeline({
             <li
               key={stage.id}
               aria-current={isCurrent ? "step" : undefined}
-              className={`relative grid min-h-12 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-xl px-3 py-2 transition-colors duration-200 sm:gap-x-3 ${
+              className={`relative grid min-h-12 grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1 sm:grid-cols-[2rem_minmax(0,1fr)_auto] rounded-xl px-3 py-2 transition-colors duration-200 sm:gap-x-3 ${
                 isCurrent ? "bg-[#edf5ef] text-brand-green-dark" : "text-text-muted"
               }`}
             >
@@ -56,7 +58,7 @@ export function OrderTrackingTimeline({
               </span>
               <span className={isCurrent ? "font-bold" : "font-medium"}>{stage.label}</span>
               {isCurrent ? (
-                <span className="state-enter rounded-full bg-surface px-2 py-1 text-xs font-semibold text-brand-green-dark">
+                <span className="state-enter col-start-2 justify-self-start rounded-full bg-surface px-2 py-1 text-xs sm:col-start-3 font-semibold text-brand-green-dark">
                   {isOrderComplete ? "Completed" : "Current"}
                 </span>
               ) : null}
