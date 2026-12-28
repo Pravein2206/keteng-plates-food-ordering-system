@@ -288,13 +288,31 @@ and `ready_for_delivery` as Awaiting dispatch, `out_for_delivery` as Delivering 
 `received_by_customer` as Delivered. Only a subsequent valid transition updates the
 last fulfillment timestamp and actor. Existing payment undo restrictions still apply.
 
+## Rider deliveries (Sprint 3)
+
+Apply `0014_rider_deliveries.sql` after 0013. Each rider signs in at `/rider/login`
+with an individual Supabase Auth account whose trusted `app_metadata.role` is
+`rider`. The server checks the session and role on the page and every request.
+The database checks the same role, token expiry and assignment before returning
+delivery details. Keep staff access separate.
+
+US08 will assign and reassign `orders.rider_id` using the rider's Auth user ID.
+Existing orders start unassigned. Only verified orders assigned to the signed-in
+rider are visible by exact reference. Missing, unpaid and out-of-scope orders all
+return the same result. The database limits each rider to 15 lookups and updates
+combined per minute. Delivery completion requires explicit confirmation.
+
+The shared fulfillment trigger records the last actor and time. The private
+`rider_delivery_events` table retains each successful rider action. Payment review,
+receipt access and menu changes remain staff-only.
+
 For local verification, install the `pg` client outside the app and make it available
 through `NODE_PATH`. Set `PGPORT` to a disposable loopback PostgreSQL cluster with
 `pgcrypto` and run the following with Node 24. Each suite creates and drops a test
 database with synthetic orders and simulated Supabase auth and storage interfaces.
 
 ```sh
-node --test supabase/dev/test-order-references.mjs supabase/dev/test-delivery-tracking.mjs
+node --test supabase/dev/test-order-references.mjs supabase/dev/test-delivery-tracking.mjs supabase/dev/test-rider-deliveries.mjs
 ```
 
 ## Good to know

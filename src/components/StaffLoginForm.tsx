@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 const inputClass =
   "mt-1 min-h-12 w-full rounded-xl border border-[#d8d0c3] bg-[#fbf8f2] px-3 text-base text-[#18352b] placeholder:text-[#9a9f99]";
 
-export function StaffLoginForm() {
+export function StaffLoginForm({ role = "staff" }: { role?: "staff" | "rider" }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,7 +19,7 @@ export function StaffLoginForm() {
     setSubmitting(true);
 
     try {
-      const response = await fetch("/api/staff/login", {
+      const response = await fetch(`/api/${role}/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
@@ -30,6 +30,11 @@ export function StaffLoginForm() {
         return;
       }
 
+      if (role === "rider") {
+        // Start a fresh request after the session cookie changes, bypassing a cached login redirect.
+        window.location.replace("/rider");
+        return;
+      }
       router.replace("/staff/orders");
       router.refresh();
     } catch {

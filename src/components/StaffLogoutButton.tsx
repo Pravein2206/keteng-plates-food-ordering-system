@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function StaffLogoutButton() {
+export function StaffLogoutButton({ role = "staff" }: { role?: "staff" | "rider" }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -16,6 +16,10 @@ export function StaffLogoutButton() {
       if (!response.ok) {
         const result = (await response.json()) as { error?: string };
         setError(result.error ?? "Could not sign out. Please try again.");
+        return;
+      }
+      if (role === "rider") {
+        window.location.replace("/rider/login");
         return;
       }
       router.replace("/staff/login");

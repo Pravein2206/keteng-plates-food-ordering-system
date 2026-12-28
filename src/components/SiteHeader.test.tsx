@@ -44,6 +44,13 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: "Keteng Plates staff home" }).getAttribute("href")).toBe("/staff/orders");
   });
 
+  test("rider pages have a separate header with no staff controls", () => {
+    renderHeaderAt("/rider");
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeDefined();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Orders" })).toBeNull();
+  });
+
   test("the staff sign-in page shows the logo only", () => {
     renderHeaderAt("/staff/login");
     expect(screen.getByRole("link", { name: "Keteng Plates staff home" })).toBeDefined();
