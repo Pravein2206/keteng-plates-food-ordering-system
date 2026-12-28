@@ -413,8 +413,8 @@ export function PaymentStep({
             </p>
           ) : null}
           <ul className="mt-2 flex flex-col gap-1">
-            {order.items.map((item) => (
-              <li key={item.name} className="flex justify-between gap-3">
+            {order.items.map((item, index) => (
+              <li key={index} className="flex justify-between gap-3">
                 <span>
                   {item.name} × {item.quantity}
                 </span>

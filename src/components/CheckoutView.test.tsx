@@ -145,7 +145,7 @@ describe("CheckoutView", () => {
       reference: "KP-SAVED-REFERENCE",
       totalSen: 1700,
       batchLabel: "Lunch 1",
-      items: [{ name: testMain.name, quantity: 1 }],
+      items: [{ name: `${testMain.code} ${testMain.name}`, quantity: 1 }],
       paymentStatus: "awaiting_receipt",
       customerAccessToken: expect.stringMatching(/^[0-9a-f]{64}$/),
     });

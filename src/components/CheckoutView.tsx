@@ -197,7 +197,8 @@ export function CheckoutView({
         totalSen: result.totalSen,
         batchLabel: checkoutData.delivery.deliveryBatchLabel,
         items: cartLines.map(({ item, quantity, lineTotalSen }) => ({
-          name: item.name,
+          // With the menu code: a set and an add-on can share a name.
+          name: `${item.code} ${item.name}`,
           quantity,
           lineTotalSen,
         })),
