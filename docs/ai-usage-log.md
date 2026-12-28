@@ -795,3 +795,15 @@ changing the original US05 or US06 branches, applying migrations, or integrating
 
 ### What we learned
 - Small sample numbers hide layout problems. Test with realistic amounts.
+
+## 2026-12-28: Payment details on the order PDF (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+- **Task:** Pravein reported that the PDF did not show the payment for verified orders.
+- **Cause:** it only said "Payment Confirmed" in one plain line, like any other status.
+- **What changed:** verified orders now show a PAID mark, "Total paid", the payment reference and when
+  staff verified the payment. Orders that are not verified show none of these. Migration 0010 was updated
+  (it is not applied to Supabase yet).
+- **Verification:** 465 automated tests, 37 database checks and 92 checks on the practice site passed.
+- **What we learned:** a status that is technically there can still be missed. Make the important one stand out.

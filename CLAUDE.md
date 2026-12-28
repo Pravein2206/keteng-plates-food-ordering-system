@@ -62,7 +62,8 @@ cleverness.
 Decisions from Sprint 3 (Pravein's part):
 
 - One PDF layout for customers and staff, built from **saved order prices**. It includes name, phone,
-  address and payment status. Customers need the token saved on their phone; staff must be signed in.
+  address and payment status; verified orders also show PAID, the payment reference and when it was
+  verified. Customers need the token saved on their phone; staff must be signed in.
 - **Sales** counts verified orders only, by the Malaysia date the order was placed, including delivery.
 - Staff can change only an item's **price** and **availability**. There is no maximum price.
 - If prices change while a customer is at checkout, they must see the new total before ordering.

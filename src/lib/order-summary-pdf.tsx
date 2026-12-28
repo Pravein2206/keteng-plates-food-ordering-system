@@ -10,6 +10,18 @@ const styles = StyleSheet.create({
   brand: { fontSize: 12, fontFamily: "Helvetica-Bold", color: "#1d5b45" },
   title: { marginTop: 14, color: "#496257" },
   reference: { marginTop: 4, fontSize: 22, fontFamily: "Helvetica-Bold" },
+  paid: {
+    position: "absolute",
+    top: 40,
+    right: 40,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 4,
+    backgroundColor: "#1d5b45",
+    color: "#ffffff",
+    fontSize: 14,
+    fontFamily: "Helvetica-Bold",
+  },
   details: { marginTop: 16, paddingVertical: 10, borderTop: "1 solid #e6dfd3", borderBottom: "1 solid #e6dfd3" },
   detail: { flexDirection: "row", paddingVertical: 3 },
   detailLabel: { width: 110, color: "#496257" },
@@ -36,19 +48,20 @@ export function toPrintable(text: string): string {
     .replace(/[^\x20-\x7E\xA0-\xFF]/gu, "?");
 }
 
+const malaysiaTime = (time: string) =>
+  new Date(time).toLocaleString("en-MY", { timeZone: MALAYSIA_TIME_ZONE, dateStyle: "medium", timeStyle: "short" });
+
 function OrderSummaryDocument({ order }: { order: OrderSummary }) {
-  const placed = new Date(order.createdAt).toLocaleString("en-MY", {
-    timeZone: MALAYSIA_TIME_ZONE,
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const isPaid = order.paymentStatus === "verified";
   const details = [
-    ["Order date", placed],
+    ["Order date", malaysiaTime(order.createdAt)],
     ["Customer", order.customerName],
     ["Phone", order.phoneNumber],
     ["Delivery batch", order.batchLabel],
     ["Delivery address", order.address],
     ["Payment", getPaymentTrackingLabel(order.paymentStatus)],
+    ...(order.verifiedAt ? [["Verified on", malaysiaTime(order.verifiedAt)]] : []),
+    ...(order.paymentReference ? [["Payment reference", order.paymentReference]] : []),
   ];
   const subtotalSen = order.totalSen - order.deliveryFeeSen;
 
@@ -56,6 +69,7 @@ function OrderSummaryDocument({ order }: { order: OrderSummary }) {
     <Document title={`Order ${order.reference}`} author="Keteng Plates" creator="Keteng Plates" producer="Keteng Plates">
       <Page size="A4" style={styles.page}>
         <Text style={styles.brand}>Keteng Plates · Bonda Keteng Enterprise</Text>
+        {isPaid ? <Text style={styles.paid}>PAID</Text> : null}
         <Text style={styles.title}>Order summary</Text>
         <Text style={styles.reference}>{toPrintable(order.reference)}</Text>
 
@@ -93,7 +107,7 @@ function OrderSummaryDocument({ order }: { order: OrderSummary }) {
             <Text>{formatRinggit(order.deliveryFeeSen)}</Text>
           </View>
           <View style={[styles.totalRow, styles.grandTotal]}>
-            <Text>Total</Text>
+            <Text>{isPaid ? "Total paid" : "Total"}</Text>
             <Text>{formatRinggit(order.totalSen)}</Text>
           </View>
         </View>

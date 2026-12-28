@@ -14,7 +14,8 @@ $migration_preconditions$;
 
 -- The saved order for the customer's own PDF. Needs BOTH the reference and the secret
 -- token kept on their phone, so a guessed reference returns nothing.
--- Leaves out receipt paths, tokens, review notes and the bank payment reference.
+-- Leaves out receipt paths, tokens and review notes. The payment reference (typed in by
+-- this customer) and the review time are only returned once the payment is verified.
 create function public.get_customer_order_summary(
   p_order_reference text,
   p_customer_access_token text
@@ -48,6 +49,8 @@ begin
     'delivery_address', orders.delivery_address,
     'delivery_batch_label', orders.delivery_batch_label,
     'payment_status', orders.payment_status,
+    'payment_reference', case when orders.payment_status = 'verified' then orders.payment_reference end,
+    'reviewed_at', case when orders.payment_status = 'verified' then orders.reviewed_at end,
     'total_sen', orders.total_sen,
     'order_items', (
       select pg_catalog.jsonb_agg(

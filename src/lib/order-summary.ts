@@ -10,6 +10,9 @@ export type OrderSummary = {
   address: string;
   batchLabel: string;
   paymentStatus: PaymentStatus;
+  // Only filled for verified payments. Null when the order has none saved.
+  paymentReference: string | null;
+  verifiedAt: string | null;
   items: { name: string; quantity: number; unitPriceSen: number; lineTotalSen: number }[];
   deliveryFeeSen: number;
   totalSen: number;
@@ -65,6 +68,8 @@ export function toOrderSummary(value: unknown): OrderSummary | null {
   const deliveryFeeSen = row.total_sen - items.reduce((sum, item) => sum + item.lineTotalSen, 0);
   if (deliveryFeeSen < 0) return null;
 
+  const isVerified = row.payment_status === "verified";
+
   return {
     reference: row.reference,
     createdAt: row.created_at,
@@ -73,6 +78,9 @@ export function toOrderSummary(value: unknown): OrderSummary | null {
     address: row.delivery_address,
     batchLabel: row.delivery_batch_label,
     paymentStatus: row.payment_status,
+    paymentReference: isVerified && isText(row.payment_reference) ? row.payment_reference : null,
+    verifiedAt:
+      isVerified && isText(row.reviewed_at) && !Number.isNaN(Date.parse(row.reviewed_at)) ? row.reviewed_at : null,
     items,
     deliveryFeeSen,
     totalSen: row.total_sen,

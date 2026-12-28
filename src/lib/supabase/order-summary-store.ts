@@ -31,7 +31,7 @@ export async function getStaffOrderSummary(client: SupabaseClient, orderId: numb
   const { data, error } = await client
     .from("orders")
     .select(
-      "reference, created_at, customer_full_name, phone_number, delivery_address, delivery_batch_label, payment_status, total_sen, order_items (item_code, item_name, unit_price_sen, quantity, line_total_sen)",
+      "reference, created_at, customer_full_name, phone_number, delivery_address, delivery_batch_label, payment_status, payment_reference, reviewed_at, total_sen, order_items (item_code, item_name, unit_price_sen, quantity, line_total_sen)",
     )
     .eq("id", orderId)
     .order("id", { referencedTable: "order_items" })

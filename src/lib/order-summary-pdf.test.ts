@@ -12,6 +12,8 @@ const row = {
   delivery_address: "12 Test Street",
   delivery_batch_label: "Lunch 1",
   payment_status: "verified",
+  payment_reference: "TESTBANK1",
+  reviewed_at: "2026-12-09T17:05:00Z",
   total_sen: 2500,
   order_items: [
     { item_code: "T1", item_name: "Test Rice Set", unit_price_sen: 1500, quantity: 1, line_total_sen: 1500 },
@@ -66,10 +68,24 @@ describe("renderOrderSummaryPdf", () => {
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
     for (const expected of [
       "KP-TEST-2345-ABCD", "10 Dec 2026", "Test Customer", "+60123456789", "12 Test Street", "Lunch 1",
-      "Payment Confirmed", "Test Rice Set", "RM15.00", "Test Noodles", "RM8.00", "RM2.00", "RM25.00",
+      "PAID", "Payment Confirmed", "TESTBANK1", "1:05 am", "Total paid", "Test Rice Set", "RM15.00", "Test Noodles", "RM8.00", "RM2.00", "RM25.00",
     ]) {
       expect(text).toContain(expected);
     }
+  });
+
+  test.each(["awaiting_receipt", "pending_review", "rejected"])("a %s order is never shown as paid", async (status) => {
+    const order = toOrderSummary({ ...row, payment_status: status }) as OrderSummary;
+    const text = readPdf(await renderOrderSummaryPdf(order)).text.replaceAll("\n", "");
+    expect(text).toContain("RM25.00");
+    expect(text).not.toMatch(/PAID|Total paid|Payment Confirmed|TESTBANK1|Verified on/);
+  });
+
+  test("a verified order without a saved reference still shows as paid", async () => {
+    const order = toOrderSummary({ ...row, payment_reference: null, reviewed_at: null }) as OrderSummary;
+    const text = readPdf(await renderOrderSummaryPdf(order)).text.replaceAll("\n", "");
+    expect(text).toContain("PAID");
+    expect(text).not.toMatch(/Payment reference|Verified on/);
   });
 
   test("a long order keeps every line and the final total across pages", async () => {
