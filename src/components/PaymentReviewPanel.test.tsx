@@ -58,6 +58,14 @@ describe("PaymentReviewPanel", () => {
     expect(screen.getByRole("button", { name: "Reject" })).toBeDefined();
   });
 
+  test("keeps the sequential order reference separate from the bank reference and internal ID", async () => {
+    render(<PaymentReviewPanel order={{ ...base, reference: "0001" }} />);
+    expect(screen.getByRole("region", { name: "Payment for 0001" })).toBeDefined();
+    expect(screen.getByText("BANK1234")).toBeDefined();
+    await click("Verify payment");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/staff/orders/7/payment-review");
+  });
+
   test("Verify sends the verify action and refreshes the queue", async () => {
     render(<PaymentReviewPanel order={base} />);
     await click("Verify payment");

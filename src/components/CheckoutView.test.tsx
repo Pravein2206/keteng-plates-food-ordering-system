@@ -92,7 +92,7 @@ describe("CheckoutView", () => {
     expect(screen.getAllByText("Lunch 1").length).toBeGreaterThan(0);
   });
 
-  test("confirms only after persistence succeeds and reuses the same key on retry", async () => {
+  test.each(["KP-SAVED-REFERENCE", "0001", "10000"])("saves %s and reuses the same key on retry", async (reference) => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(
@@ -103,7 +103,7 @@ describe("CheckoutView", () => {
       )
       .mockResolvedValueOnce(
         Response.json(
-          { reference: "KP-SAVED-REFERENCE", totalSen: 1700, duplicate: true },
+          { reference, totalSen: 1700, duplicate: true },
           { status: 200 },
         ),
       );
@@ -141,7 +141,7 @@ describe("CheckoutView", () => {
     expect(loadCart(localStorage)).toEqual([]);
     // US05: the order is saved on this phone before moving to the payment page.
     expect(loadSavedOrder(localStorage)).toMatchObject({
-      reference: "KP-SAVED-REFERENCE",
+      reference,
       totalSen: 1700,
       batchLabel: "Lunch 1",
       items: [{ name: testMain.name, quantity: 1 }],

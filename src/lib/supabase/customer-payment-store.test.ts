@@ -17,7 +17,7 @@ function fakeClient(response: { data?: unknown; error?: { message: string } | nu
 }
 
 describe("getCustomerPaymentStatus", () => {
-  test("returns only authorized payment status and whether a receipt can be uploaded", async () => {
+  test.each(["KP-TEST-2345-ABCD", "0001", "10000"])("returns only authorized payment status and whether a receipt can be uploaded for %s", async (reference) => {
     const { client, rpc } = fakeClient({
       data: [
         {
@@ -30,7 +30,7 @@ describe("getCustomerPaymentStatus", () => {
     });
 
     await expect(
-      getCustomerPaymentStatus(client, "KP-TEST-2345-ABCD", customerAccessToken),
+      getCustomerPaymentStatus(client, reference, customerAccessToken),
     ).resolves.toEqual({
       paymentStatus: "rejected",
       rejectionReason: "wrong_amount",
@@ -38,7 +38,7 @@ describe("getCustomerPaymentStatus", () => {
       canUploadReceipt: true,
     });
     expect(rpc).toHaveBeenCalledWith("get_customer_payment_status", {
-      p_order_reference: "KP-TEST-2345-ABCD",
+      p_order_reference: reference,
       p_customer_access_token: customerAccessToken,
     });
   });

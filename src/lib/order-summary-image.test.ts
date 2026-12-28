@@ -28,6 +28,12 @@ describe("order summary picture", () => {
     expect(lines).toContain("Payment reference: BANK1234");
   });
 
+  test.each(["0001", "10000"])("prints %s separately from the bank reference", (reference) => {
+    const summary = buildOrderSummaryLines({ ...order, reference });
+    expect(summary).toContainEqual({ style: "reference", text: reference });
+    expect(summary.map((line) => line.text)).toContain("Payment reference: BANK1234");
+  });
+
   test("shows the time in Malaysia", () => {
     expect(lines.find((line) => line.startsWith("Placed:"))).toMatch(/12:30/);
   });

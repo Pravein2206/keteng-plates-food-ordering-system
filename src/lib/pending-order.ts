@@ -1,4 +1,5 @@
 import { isCustomerAccessToken } from "./customer-access";
+import { isOrderReference } from "./order-reference";
 import {
   isPaymentStatus,
   REJECTION_REASONS,
@@ -58,8 +59,7 @@ function isStoredOrder(value: unknown): value is StoredOrder {
   if (typeof value !== "object" || value === null) return false;
   const order = value as Record<string, unknown>;
   return (
-    typeof order.reference === "string" &&
-    /^KP-[A-Z0-9-]{8,40}$/.test(order.reference) &&
+    isOrderReference(order.reference) &&
     isPositiveInteger(order.totalSen) &&
     typeof order.batchLabel === "string" &&
     Array.isArray(order.items) &&

@@ -6,6 +6,7 @@ import {
   type RejectionReason,
 } from "@/lib/payment-receipt";
 import { isCustomerAccessToken } from "@/lib/customer-access";
+import { isOrderReference } from "@/lib/order-reference";
 import { isFulfillmentStatus, type FulfillmentStatus } from "@/lib/order-tracking";
 import { getCustomerPaymentStatus } from "@/lib/supabase/customer-payment-store";
 
@@ -33,7 +34,7 @@ export async function getCustomerOrderTracking(
   orderReference: string,
   customerAccessToken: string,
 ): Promise<CustomerOrderTracking | null> {
-  if (!isCustomerAccessToken(customerAccessToken)) {
+  if (!isOrderReference(orderReference) || !isCustomerAccessToken(customerAccessToken)) {
     throw new CustomerOrderTrackingError();
   }
 

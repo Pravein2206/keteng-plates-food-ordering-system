@@ -21,9 +21,20 @@ const order: SavedOrder = {
 };
 
 describe("saved order on this phone", () => {
-  test("saves and loads the order", () => {
-    expect(saveOrder(localStorage, order)).toBe(true);
-    expect(loadSavedOrder(localStorage, order.placedAt + 60_000)).toEqual(order);
+  test.each(["KP-TEST-2345-ABCD", "KP-0123456789ABCDEF0123456789ABCDEF", "0001", "9999", "10000"])(
+    "round-trips %s without changing the reference or token",
+    (reference) => {
+      const saved = { ...order, reference };
+      expect(saveOrder(localStorage, saved)).toBe(true);
+      expect(loadSavedOrder(localStorage, order.placedAt + 60_000)).toEqual(saved);
+    },
+  );
+
+  test("rejects invalid references in storage", () => {
+    for (const reference of [1, "1", "0000", "00001", "10000 ", "1e03", "0001/../", "9223372036854775808"]) {
+      localStorage.setItem(PENDING_ORDER_STORAGE_KEY, JSON.stringify({ ...order, reference }));
+      expect(loadSavedOrder(localStorage, order.placedAt)).toBeNull();
+    }
   });
 
   test("does not store personal details", () => {

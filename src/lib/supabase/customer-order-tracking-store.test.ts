@@ -17,7 +17,7 @@ function fakeClient(response: { data?: unknown; error?: { code?: string; message
 }
 
 describe("getCustomerOrderTracking", () => {
-  test("sends the reference and raw capability only as RPC arguments and returns a minimal status DTO", async () => {
+  test.each(["KP-TEST-2345-ABCD", "0001", "10000"])("sends the reference and raw capability only as RPC arguments and returns a minimal status DTO for %s", async (reference) => {
     const { client, rpc } = fakeClient({
       data: [
         {
@@ -74,6 +74,14 @@ describe("getCustomerOrderTracking", () => {
       p_order_reference: reference,
       p_customer_access_token: customerAccessToken,
     });
+  });
+
+  test("rejects partial references before making a database request", async () => {
+    const { client, rpc } = fakeClient({});
+    await expect(getCustomerOrderTracking(client, "001", customerAccessToken)).rejects.toBeInstanceOf(
+      CustomerOrderTrackingError,
+    );
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   test("rejects malformed tokens before making a database request", async () => {

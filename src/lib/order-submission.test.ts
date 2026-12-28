@@ -93,15 +93,15 @@ describe("submitOrder", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  test("returns the original reference for a duplicate idempotency key", async () => {
+  test.each(["KP-TEST-2345-ABCD", "0001", "10000"])("returns the original reference for a duplicate idempotency key for %s", async (reference) => {
     const rpc = vi
       .fn()
       .mockResolvedValueOnce({
-        data: [{ outcome: "created", order_reference: "KP-SAME-REFERENCE", total_sen: 3200 }],
+        data: [{ outcome: "created", order_reference: reference, total_sen: 3200 }],
         error: null,
       })
       .mockResolvedValueOnce({
-        data: [{ outcome: "duplicate", order_reference: "KP-SAME-REFERENCE", total_sen: 3200 }],
+        data: [{ outcome: "duplicate", order_reference: reference, total_sen: 3200 }],
         error: null,
       });
     const store = createSupabaseOrderStore({ rpc } as unknown as SupabaseClient);
@@ -109,10 +109,18 @@ describe("submitOrder", () => {
     const first = await submitOrder(request, key, customerAccessToken, store, now, DELIVERY_BATCHES);
     const retry = await submitOrder(request, key, customerAccessToken, store, now, DELIVERY_BATCHES);
 
-    expect(first.reference).toBe(retry.reference);
+    expect(first.reference).toBe(reference);
+    expect(retry.reference).toBe(reference);
+    expect(retry.totalSen).toBe(first.totalSen);
     expect(retry.duplicate).toBe(true);
     expect(rpc).toHaveBeenCalledTimes(2);
     expect(rpc.mock.calls[0][1]).toEqual(rpc.mock.calls[1][1]);
+  });
+
+  test("rejects an invalid reference returned by persistence", async () => {
+    const submit = vi.fn().mockResolvedValue({ reference: "1", totalSen: 3200, duplicate: false });
+    await expect(submitOrder(request, key, customerAccessToken, { submit }, now, DELIVERY_BATCHES))
+      .rejects.toBeInstanceOf(OrderPersistenceError);
   });
 
   test("rejects invalid quantities before persistence", async () => {

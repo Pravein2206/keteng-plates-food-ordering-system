@@ -253,6 +253,33 @@ stay outside the response. The QR payment and private receipt upload continue th
    post-receipt transitions. Confirm that a non-staff caller cannot advance fulfillment and that
    payment undo succeeds before preparation and fails after it starts.
 
+## Sequential order references (Sprint 3)
+
+The order reference is a string. Keep existing `KP-` codes, including the original UUID
+format. New references start at `0001`, use at least four digits and grow past `9999`.
+Use the stored value directly in receipts, tracking, rider search and PDF exports.
+The bank transaction reference remains separate. Customer access still requires the
+matching token and staff review still uses the internal order ID.
+
+Before applying `0012_sequential_order_references.sql`, confirm the migration number
+with the admin branch, verify migrations through 0009 and ensure all checkout clients
+accept both formats. Check the live numeric range with a read-only query.
+
+```sql
+select count(*) as numeric_references
+from public.orders
+where reference ~ '^[0-9]+$';
+```
+
+The migration stops if the count is nonzero. Reconcile any existing numeric references
+before proceeding. The counter increments in the order transaction and rolls back on
+failure. The existing unique constraint remains in force.
+
+For local verification, install the `pg` client outside the app and make it available
+through `NODE_PATH`. Set `PGPORT` to a disposable loopback PostgreSQL cluster with
+`pgcrypto` and run `node --test supabase/dev/test-order-references.mjs` with Node 24.
+The suite uses synthetic data and creates and drops a test database.
+
 ## Good to know
 
 - **Free projects pause after about a week with no activity.** Restoring takes one click in the

@@ -2,6 +2,7 @@
 // grant. The customer access token is never included in the object path.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isCustomerAccessToken } from "@/lib/customer-access";
+import { isOrderReference } from "@/lib/order-reference";
 
 export const RECEIPT_BUCKET = "payment-receipts";
 
@@ -34,7 +35,7 @@ export async function uploadPaymentReceipt(
       | { existingPath: string; uploadGrantId: string };
   },
 ): Promise<"attached" | "status_changed"> {
-  if (!isCustomerAccessToken(input.customerAccessToken)) {
+  if (!isOrderReference(input.orderReference) || !isCustomerAccessToken(input.customerAccessToken)) {
     throw new ReceiptUploadError(GENERIC_ERROR);
   }
 

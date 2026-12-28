@@ -50,6 +50,14 @@ beforeEach(() => {
 });
 
 describe("PaymentStep", () => {
+  test("shows the saved sequential reference and refreshes tracking with the original token", async () => {
+    saveOrder(localStorage, { ...order, reference: "0001" });
+    render(<SavedOrderPayment />);
+    expect(await screen.findByText("0001")).toBeDefined();
+    await screen.findByRole("heading", { name: "Waiting for Receipt" });
+    expect(getCustomerOrderTracking).toHaveBeenCalledWith(expect.anything(), "0001", order.customerAccessToken);
+  });
+
   test("shows the reference and, after status is confirmed, the amount, official QR and payment instructions", async () => {
     render(<PaymentStep order={order} savedOnPhone />);
     expect(screen.getByText("KP-TEST-2345-ABCD")).toBeDefined();
