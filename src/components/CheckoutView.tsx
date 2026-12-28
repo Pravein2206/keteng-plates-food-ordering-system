@@ -156,7 +156,7 @@ export function CheckoutView({
           "Content-Type": "application/json",
           "Idempotency-Key": idempotencyKey,
         },
-        body: JSON.stringify({ ...checkoutData, customerAccessToken }),
+        body: JSON.stringify({ ...checkoutData, customerAccessToken, expectedTotalSen: total?.totalSen }),
       });
       const result: unknown = await response.json();
       if (!response.ok) {
@@ -168,6 +168,12 @@ export function CheckoutView({
             ? result.error
             : "We could not confirm that your order was saved. Retry with the same checkout details.";
         setSubmissionError(message);
+        if (typeof result === "object" && result !== null && "code" in result && result.code === "menu_changed") {
+          // Load the new prices and sold-out items, and make the customer review the order again.
+          setCheckoutData(null);
+          router.refresh();
+          return;
+        }
         setIsIdempotencyConflict(response.status === 409);
         return;
       }

@@ -9,7 +9,8 @@ import { loadSavedOrder, PENDING_ORDER_STORAGE_KEY } from "@/lib/pending-order";
 import { CheckoutView } from "./CheckoutView";
 
 const routerReplace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: routerReplace }) }));
+const routerRefresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: routerReplace, refresh: routerRefresh }) }));
 
 const initialNow = "2026-11-18T00:00:00.000Z";
 
@@ -150,6 +151,26 @@ describe("CheckoutView", () => {
     });
     expect(firstCustomerAccessToken).toBe(loadSavedOrder(localStorage)?.customerAccessToken);
     expect(routerReplace).toHaveBeenCalledWith("/payment");
+  });
+
+  test("a menu change during checkout loads the new prices and asks for another review", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      Response.json({ error: "Menu prices have changed.", code: "menu_changed" }, { status: 409 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    startWith([{ itemId: testMain.id, quantity: 1 }]);
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Test Customer" } });
+    fireEvent.change(screen.getByLabelText("Malaysian phone number"), { target: { value: "012-345 6789" } });
+    fireEvent.change(screen.getByLabelText("Delivery address"), { target: { value: "12 Test Street" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Lunch 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Review delivery details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Place order" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Menu prices have changed.");
+    expect(JSON.parse(fetch.mock.calls[0][1].body).expectedTotalSen).toBe(1700);
+    expect(routerRefresh).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Place order" })).toBeNull();
+    expect(loadCart(localStorage)).toEqual([{ itemId: testMain.id, quantity: 1 }]);
   });
 
   test("stays on the payment step here when the phone cannot save the order", async () => {

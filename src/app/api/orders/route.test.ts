@@ -4,9 +4,28 @@ import { DELIVERY_BATCHES } from "@/lib/delivery-batches";
 import { POST } from "./route";
 
 const rpc = vi.fn();
+let menuPriceSen = 1500;
 const getDeliveryBatches = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ rpc }),
+  createClient: async () => ({
+    rpc,
+    from: () => ({
+      select: async () => ({
+        data: [
+          {
+            id: 1,
+            name: "Test Mains",
+            kind: "main",
+            sort_order: 1,
+            menu_items: [
+              { id: 7, code: "T1", name: "Test Rice", price_sen: menuPriceSen, is_available: true, sort_order: 1 },
+            ],
+          },
+        ],
+        error: null,
+      }),
+    }),
+  }),
 }));
 vi.mock("@/lib/delivery-batch-store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/delivery-batch-store")>()),
@@ -25,23 +44,47 @@ const checkout = {
   },
 };
 
-function request(accessToken?: string) {
+function request(accessToken?: string, extra: object = {}) {
   return new Request("http://localhost/api/orders", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Idempotency-Key": idempotencyKey,
     },
-    body: JSON.stringify({ ...checkout, ...(accessToken ? { customerAccessToken: accessToken } : {}) }),
+    body: JSON.stringify({ ...checkout, ...(accessToken ? { customerAccessToken: accessToken } : {}), ...extra }),
   });
 }
 
 beforeEach(() => {
   rpc.mockReset();
+  menuPriceSen = 1500;
   getDeliveryBatches.mockReset().mockResolvedValue(DELIVERY_BATCHES);
 });
 
 describe("POST /api/orders", () => {
+  test("stops before saving when the price changed after checkout opened", async () => {
+    menuPriceSen = 1600;
+    const response = await POST(request(customerAccessToken, { expectedTotalSen: 1700 }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "menu_changed", error: expect.stringContaining("prices have changed") });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  test("saves the order when the customer saw the current total", async () => {
+    rpc.mockResolvedValue({
+      data: [{ outcome: "created", order_reference: "KP-TEST-2345-ABCD", total_sen: 1700 }],
+      error: null,
+    });
+    expect((await POST(request(customerAccessToken, { expectedTotalSen: 1700 }))).status).toBe(200);
+  });
+
+  test("says an item sold out instead of asking the customer to retry", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "An order item is missing or unavailable" } });
+    const response = await POST(request(customerAccessToken, { expectedTotalSen: 1700 }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "menu_changed", error: expect.stringContaining("sold out") });
+  });
+
   test("requires a raw customer access token before creating an order", async () => {
     const response = await POST(request());
     expect(response.status).toBe(400);

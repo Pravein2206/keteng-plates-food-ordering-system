@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   OrderIdempotencyConflictError,
+  OrderItemUnavailableError,
   OrderPersistenceError,
   OrderSubmissionValidationError,
   type OrderStore,
@@ -34,6 +35,9 @@ export function createSupabaseOrderStore(client: SupabaseClient): OrderStore {
           throw new OrderSubmissionValidationError(
             "This delivery batch is unavailable. Choose another available batch.",
           );
+        }
+        if (error.message === "An order item is missing or unavailable") {
+          throw new OrderItemUnavailableError();
         }
         throw new OrderPersistenceError();
       }
