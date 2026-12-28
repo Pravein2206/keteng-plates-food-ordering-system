@@ -820,3 +820,14 @@ changing the original US05 or US06 branches, applying migrations, or integrating
 - **What we corrected:** the PDF library silently left a blank page for a damaged photo. It now says so.
 - **Verification:** 475 automated tests and 97 checks on the practice site passed. Sample receipts only.
 - **Not tested yet:** receipts stored in the real Supabase project.
+
+## 2026-12-28: PDF receipts inside the staff PDF (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+- **Task:** Pravein approved adding `pdf-lib`, so receipts uploaded as PDF files are included too.
+- **What changed:** the pages of a PDF receipt are added after the payment proof page (first 10 pages at most).
+- **Decisions:** a locked, damaged or very large receipt gets a note telling staff to use View receipt.
+  "Very large" means the finished PDF would pass 4 MB, because Vercel refuses replies above 4.5 MB.
+- **Verification:** 479 automated tests and 100 checks on the practice site passed. Sample receipts only.
+- **Not tested yet:** real bank PDF receipts and the real Supabase project.

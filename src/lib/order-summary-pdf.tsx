@@ -1,9 +1,15 @@
 // Draws the order summary PDF (server only).
 import { Document, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { PDFDocument } from "pdf-lib";
 import { MALAYSIA_TIME_ZONE } from "./delivery-batches";
 import { formatRinggit } from "./money";
 import { orderSummaryFileName, type OrderSummary, type PaymentProof } from "./order-summary";
 import { getPaymentTrackingLabel } from "./order-tracking";
+
+// Bank receipts are one or two pages. The limit stops a huge file from slowing the server.
+export const MAX_RECEIPT_PAGES = 10;
+// Vercel refuses replies above 4.5 MB, so stay safely below that.
+export const MAX_PDF_BYTES = 4 * 1024 * 1024;
 
 const styles = StyleSheet.create({
   page: { padding: 40, paddingBottom: 56, fontSize: 11, fontFamily: "Helvetica", color: "#18352b" },
@@ -53,23 +59,37 @@ export function toPrintable(text: string): string {
 const malaysiaTime = (time: string) =>
   new Date(time).toLocaleString("en-MY", { timeZone: MALAYSIA_TIME_ZONE, dateStyle: "medium", timeStyle: "short" });
 
-function Footer({ reference }: { reference: string }) {
+// What the proof page shows: the photo, or a sentence about the receipt.
+type ProofContent = Extract<PaymentProof, { kind: "image" }> | { kind: "note"; note: string; attachedPages?: number };
+
+// attachedPages: receipt pages added after this document, so "Page 1 of 3" counts them too.
+function Footer({ reference, attachedPages }: { reference: string; attachedPages: number }) {
   return (
     <Text
       style={styles.footer}
       fixed
-      render={({ pageNumber, totalPages }) => `${toPrintable(reference)}  ·  Page ${pageNumber} of ${totalPages}`}
+      render={({ pageNumber, totalPages }) => `${toPrintable(reference)}  ·  Page ${pageNumber} of ${totalPages + attachedPages}`}
     />
   );
 }
 
 const PROOF_NOTES = {
-  pdf: "The customer uploaded a PDF receipt. Open it with View receipt on the Orders page.",
-  unreadable: "The receipt file is damaged and cannot be shown here. Check it with View receipt on the Orders page.",
+  unreadable:
+    "The receipt file is locked or damaged and cannot be shown here. Check it with View receipt on the Orders page.",
+  tooLarge: "The receipt file is too large to include here. Open it with View receipt on the Orders page.",
   missing: "The receipt file is no longer stored. The payment reference above is kept as the record.",
 };
 
-function PaymentProofPage({ order, proof }: { order: OrderSummary; proof: PaymentProof }) {
+function attachedNote(attached: number, total: number): string {
+  if (attached < total) {
+    return `The first ${attached} of ${total} pages of the customer's PDF receipt follow. Open the full file with View receipt on the Orders page.`;
+  }
+  return attached === 1
+    ? "The customer's PDF receipt is on the next page."
+    : `The customer's PDF receipt is on the next ${attached} pages.`;
+}
+
+function PaymentProofPage({ order, proof, attachedPages }: { order: OrderSummary; proof: ProofContent; attachedPages: number }) {
   return (
     <Page size="A4" style={styles.page}>
       <Text style={styles.brand}>Payment proof</Text>
@@ -87,14 +107,15 @@ function PaymentProofPage({ order, proof }: { order: OrderSummary; proof: Paymen
         // eslint-disable-next-line jsx-a11y/alt-text -- a PDF image, not an HTML <img>
         <Image style={styles.proofImage} src={{ data: proof.data, format: proof.format }} />
       ) : (
-        <Text style={styles.proofNote}>{PROOF_NOTES[proof.kind]}</Text>
+        <Text style={styles.proofNote}>{proof.note}</Text>
       )}
-      <Footer reference={order.reference} />
+      <Footer reference={order.reference} attachedPages={attachedPages} />
     </Page>
   );
 }
 
-function OrderSummaryDocument({ order, proof }: { order: OrderSummary; proof?: PaymentProof }) {
+function OrderSummaryDocument({ order, proof }: { order: OrderSummary; proof?: ProofContent }) {
+  const attachedPages = proof?.kind === "note" ? (proof.attachedPages ?? 0) : 0;
   const isPaid = order.paymentStatus === "verified";
   const details = [
     ["Order date", malaysiaTime(order.createdAt)],
@@ -155,20 +176,50 @@ function OrderSummaryDocument({ order, proof }: { order: OrderSummary; proof?: P
           </View>
         </View>
 
-        <Footer reference={order.reference} />
+        <Footer reference={order.reference} attachedPages={attachedPages} />
       </Page>
-      {isPaid && proof ? <PaymentProofPage order={order} proof={proof} /> : null}
+      {isPaid && proof ? <PaymentProofPage order={order} proof={proof} attachedPages={attachedPages} /> : null}
     </Document>
   );
 }
 
+const drawPdf = (order: OrderSummary, proof?: ProofContent): Promise<Buffer> =>
+  renderToBuffer(<OrderSummaryDocument order={order} proof={proof} />);
+
+// Adds the pages of the customer's PDF receipt to the end of our PDF.
+// Throws when the receipt is password-protected or damaged.
+async function drawPdfWithReceiptPages(order: OrderSummary, data: Buffer): Promise<Buffer> {
+  const receipt = await PDFDocument.load(data, { updateMetadata: false });
+  const pageNumbers = receipt.getPageIndices();
+  if (pageNumbers.length === 0) throw new Error("The receipt has no pages.");
+  const included = pageNumbers.slice(0, MAX_RECEIPT_PAGES);
+  const note = attachedNote(included.length, pageNumbers.length);
+
+  const summaryPdf = await drawPdf(order, { kind: "note", note, attachedPages: included.length });
+  const combined = await PDFDocument.load(summaryPdf, { updateMetadata: false });
+  for (const page of await combined.copyPages(receipt, included)) combined.addPage(page);
+  return Buffer.from(await combined.save());
+}
+
 export async function renderOrderSummaryPdf(order: OrderSummary, proof?: PaymentProof): Promise<Buffer> {
-  const pdf = await renderToBuffer(<OrderSummaryDocument order={order} proof={proof} />);
-  // The PDF library silently skips a damaged picture. Say so instead of leaving a blank page.
-  if (order.paymentStatus === "verified" && proof?.kind === "image" && !pdf.includes("/Subtype /Image")) {
-    return renderToBuffer(<OrderSummaryDocument order={order} proof={{ kind: "unreadable" }} />);
+  if (order.paymentStatus !== "verified" || !proof) return drawPdf(order);
+
+  const drawNote = (note: keyof typeof PROOF_NOTES) => drawPdf(order, { kind: "note", note: PROOF_NOTES[note] });
+  if (proof.kind === "missing" || proof.kind === "unreadable") return drawNote(proof.kind);
+
+  let pdf: Buffer;
+  if (proof.kind === "image") {
+    pdf = await drawPdf(order, proof);
+    // The PDF library silently skips a damaged picture. Say so instead of leaving a blank page.
+    if (!pdf.includes("/Subtype /Image")) return drawNote("unreadable");
+  } else {
+    try {
+      pdf = await drawPdfWithReceiptPages(order, proof.data);
+    } catch {
+      return drawNote("unreadable");
+    }
   }
-  return pdf;
+  return pdf.length > MAX_PDF_BYTES ? drawNote("tooLarge") : pdf;
 }
 
 export async function orderSummaryPdfResponse(order: OrderSummary, proof?: PaymentProof): Promise<Response> {

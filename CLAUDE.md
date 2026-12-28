@@ -63,7 +63,8 @@ Decisions from Sprint 3 (Pravein's part):
 
 - One PDF layout for customers and staff, built from **saved order prices**. It includes name, phone,
   address and payment status; verified orders also show PAID, the payment reference and when it was
-  verified. The staff PDF of a verified order adds a **payment proof** page with the receipt photo; the
+  verified. The staff PDF of a verified order adds a **payment proof** page with the receipt photo, or the
+  pages of a PDF receipt (joined with `pdf-lib`); the
   customer copy never does, because receipts are staff-only. Customers need the token saved on their phone; staff must be signed in.
 - **Sales** counts verified orders only, by the Malaysia date the order was placed, including delivery.
 - Staff can change only an item's **price** and **availability**. There is no maximum price.

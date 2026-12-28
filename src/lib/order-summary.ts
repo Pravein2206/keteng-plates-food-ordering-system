@@ -21,9 +21,9 @@ export type OrderSummary = {
 // The customer's receipt, for the "Payment proof" page of the staff PDF.
 export type PaymentProof =
   | { kind: "image"; format: "jpg" | "png"; data: Buffer }
-  // The customer uploaded a PDF receipt, which cannot be drawn inside this PDF.
-  | { kind: "pdf" }
-  // The file is there, but it is damaged or not a picture.
+  // The customer uploaded a PDF receipt. Its pages are added after the proof page.
+  | { kind: "pdf"; data: Buffer }
+  // The file is there, but it is locked, damaged or not a receipt type we accept.
   | { kind: "unreadable" }
   // The file is no longer stored (receipt images may be deleted later to save space).
   | { kind: "missing" };
@@ -32,7 +32,7 @@ export type PaymentProof =
 export function toPaymentProof(data: Buffer): PaymentProof {
   if (data.subarray(0, 3).toString("hex") === "ffd8ff") return { kind: "image", format: "jpg", data };
   if (data.subarray(0, 8).toString("hex") === "89504e470d0a1a0a") return { kind: "image", format: "png", data };
-  if (data.subarray(0, 5).toString("latin1") === "%PDF-") return { kind: "pdf" };
+  if (data.subarray(0, 5).toString("latin1") === "%PDF-") return { kind: "pdf", data };
   return { kind: "unreadable" };
 }
 

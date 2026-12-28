@@ -1,8 +1,10 @@
 // @vitest-environment node
+import { randomBytes } from "node:crypto";
 import { inflateSync } from "node:zlib";
+import { degrees, PDFDocument } from "pdf-lib";
 import { describe, expect, test } from "vitest";
 import { orderSummaryFileName, toOrderSummary, toPaymentProof, type OrderSummary } from "./order-summary";
-import { renderOrderSummaryPdf, toPrintable } from "./order-summary-pdf";
+import { MAX_PDF_BYTES, MAX_RECEIPT_PAGES, renderOrderSummaryPdf, toPrintable } from "./order-summary-pdf";
 
 const row = {
   reference: "KP-TEST-2345-ABCD",
@@ -25,6 +27,13 @@ const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64",
 );
+// A made-up PDF receipt. Its page size (300 x 500) tells its pages apart from our A4 pages.
+async function pdfReceipt(pageCount: number, change?: (receipt: PDFDocument) => void) {
+  const receipt = await PDFDocument.create();
+  for (let page = 1; page <= pageCount; page++) receipt.addPage([300, 500]).drawText(`Sample receipt ${page}`);
+  change?.(receipt);
+  return Buffer.from(await receipt.save());
+}
 const summary = () => toOrderSummary(row) as OrderSummary;
 
 // Reads the text back out of the PDF: unpack each stream, then decode its text pieces.
@@ -94,7 +103,7 @@ describe("renderOrderSummaryPdf", () => {
   });
 
   test.each([
-    ["a PDF receipt", Buffer.from("%PDF-1.7 test"), "uploaded a PDF receipt"],
+    ["a damaged PDF", Buffer.from("%PDF-1.7 test"), "locked or damaged"],
     ["a file that is not a picture", Buffer.from("not an image"), "damaged"],
     ["a photo that was cut off", png.subarray(0, 40), "damaged"],
   ])("%s gets a note instead of a picture", async (_name, file, note) => {
@@ -103,9 +112,44 @@ describe("renderOrderSummaryPdf", () => {
     expect(text.replaceAll("\n", "")).toContain(note);
   });
 
+  test("a PDF receipt is added after the proof page, the right way up", async () => {
+    const receipt = await pdfReceipt(2, (file) => file.getPage(1).setRotation(degrees(90)));
+    const pdf = await PDFDocument.load(await renderOrderSummaryPdf(summary(), toPaymentProof(receipt)));
+    expect(pdf.getPages().map((page) => Math.round(page.getWidth()))).toEqual([595, 595, 300, 300]);
+    expect(pdf.getPage(3).getRotation().angle).toBe(90);
+    expect(pdf.getTitle()).toBe("Order KP-TEST-2345-ABCD");
+  });
+
+  test("a very long PDF receipt stops at the page limit", async () => {
+    const receipt = await pdfReceipt(MAX_RECEIPT_PAGES + 5);
+    const pdf = await PDFDocument.load(await renderOrderSummaryPdf(summary(), toPaymentProof(receipt)));
+    expect(pdf.getPageCount()).toBe(2 + MAX_RECEIPT_PAGES);
+  });
+
+  test("a password-protected PDF receipt gets a note", async () => {
+    const receipt = await pdfReceipt(1, (file) => {
+      file.context.trailerInfo.Encrypt = file.context.register(file.context.obj({ Filter: "Standard" }));
+    });
+    const { text, pages } = readPdf(await renderOrderSummaryPdf(summary(), toPaymentProof(receipt)));
+    expect(pages).toBe(2);
+    expect(text.replaceAll("\n", "")).toContain("locked or damaged");
+  });
+
+  test("a receipt too large to send gets a note", async () => {
+    const receipt = await pdfReceipt(1, (file) => {
+      const filler = file.context.register(file.context.stream(randomBytes(MAX_PDF_BYTES)));
+      file.getPage(0).node.set(file.context.obj({ Filler: 0 }).keys()[0], filler);
+    });
+    const pdf = await renderOrderSummaryPdf(summary(), toPaymentProof(receipt));
+    expect(pdf.length).toBeLessThan(MAX_PDF_BYTES);
+    expect(readPdf(pdf).text.replaceAll("\n", "")).toContain("too large");
+  });
+
   test("an unpaid order never gets a payment proof page", async () => {
     const order = toOrderSummary({ ...row, payment_status: "pending_review" }) as OrderSummary;
-    expect(readPdf(await renderOrderSummaryPdf(order, toPaymentProof(png))).pages).toBe(1);
+    for (const file of [png, await pdfReceipt(1)]) {
+      expect(readPdf(await renderOrderSummaryPdf(order, toPaymentProof(file))).pages).toBe(1);
+    }
   });
 
   test("a verified order without a saved reference still shows as paid", async () => {
