@@ -3,14 +3,17 @@ import {
   OrderIdempotencyConflictError,
   OrderItemUnavailableError,
   OrderPersistenceError,
+  OrderPriceChangedError,
   OrderSubmissionValidationError,
   type OrderStore,
 } from "@/lib/order-submission";
 
-export function createSupabaseOrderStore(client: SupabaseClient): OrderStore {
+// `expectedTotalSen` is the total the customer saw. The database refuses the order when
+// a price changed since then, so nobody is charged a total they did not see.
+export function createSupabaseOrderStore(client: SupabaseClient, expectedTotalSen?: number): OrderStore {
   return {
     async submit(idempotencyKey, customerAccessToken, order) {
-      const { data, error } = await client.rpc("submit_order_with_customer_access_token", {
+      const params = {
         p_idempotency_key: idempotencyKey,
         p_customer_access_token: customerAccessToken,
         p_items: order.items.map(({ itemId, quantity }) => ({
@@ -23,7 +26,16 @@ export function createSupabaseOrderStore(client: SupabaseClient): OrderStore {
           address: order.delivery.address,
           deliveryBatchId: order.delivery.deliveryBatchId,
         },
-      });
+      };
+      let response =
+        expectedTotalSen === undefined
+          ? await client.rpc("submit_order_with_customer_access_token", params)
+          : await client.rpc("submit_order_with_expected_total", { ...params, p_expected_total_sen: expectedTotalSen });
+      if (response.error?.code === "PGRST202" && expectedTotalSen !== undefined) {
+        // Migration 0011 is not applied yet. Staff cannot edit prices without it either.
+        response = await client.rpc("submit_order_with_customer_access_token", params);
+      }
+      const { data, error } = response;
 
       if (error) {
         if (error.message === "Delivery batch has closed") {
@@ -39,6 +51,7 @@ export function createSupabaseOrderStore(client: SupabaseClient): OrderStore {
         if (error.message === "An order item is missing or unavailable") {
           throw new OrderItemUnavailableError();
         }
+        if (error.message === "Order total changed") throw new OrderPriceChangedError();
         throw new OrderPersistenceError();
       }
 

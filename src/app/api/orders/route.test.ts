@@ -4,28 +4,9 @@ import { DELIVERY_BATCHES } from "@/lib/delivery-batches";
 import { POST } from "./route";
 
 const rpc = vi.fn();
-let menuPriceSen = 1500;
 const getDeliveryBatches = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({
-    rpc,
-    from: () => ({
-      select: async () => ({
-        data: [
-          {
-            id: 1,
-            name: "Test Mains",
-            kind: "main",
-            sort_order: 1,
-            menu_items: [
-              { id: 7, code: "T1", name: "Test Rice", price_sen: menuPriceSen, is_available: true, sort_order: 1 },
-            ],
-          },
-        ],
-        error: null,
-      }),
-    }),
-  }),
+  createClient: async () => ({ rpc }),
 }));
 vi.mock("@/lib/delivery-batch-store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/delivery-batch-store")>()),
@@ -57,25 +38,34 @@ function request(accessToken?: string, extra: object = {}) {
 
 beforeEach(() => {
   rpc.mockReset();
-  menuPriceSen = 1500;
   getDeliveryBatches.mockReset().mockResolvedValue(DELIVERY_BATCHES);
 });
 
 describe("POST /api/orders", () => {
-  test("stops before saving when the price changed after checkout opened", async () => {
-    menuPriceSen = 1600;
+  test("asks the customer to check the new total when the price changed after checkout opened", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "Order total changed" } });
     const response = await POST(request(customerAccessToken, { expectedTotalSen: 1700 }));
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code: "menu_changed", error: expect.stringContaining("prices have changed") });
-    expect(rpc).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(
+      "submit_order_with_expected_total",
+      expect.objectContaining({ p_expected_total_sen: 1700 }),
+    );
   });
 
-  test("saves the order when the customer saw the current total", async () => {
-    rpc.mockResolvedValue({
+  test("still takes orders when migration 0011 is not applied yet", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "Could not find the function" } });
+    rpc.mockResolvedValueOnce({
       data: [{ outcome: "created", order_reference: "KP-TEST-2345-ABCD", total_sen: 1700 }],
       error: null,
     });
     expect((await POST(request(customerAccessToken, { expectedTotalSen: 1700 }))).status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith("submit_order_with_customer_access_token", expect.anything());
+  });
+
+  test("rejects an expected total that is not a whole number", async () => {
+    expect((await POST(request(customerAccessToken, { expectedTotalSen: "1700" }))).status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   test("says an item sold out instead of asking the customer to retry", async () => {

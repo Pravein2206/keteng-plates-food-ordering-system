@@ -1,4 +1,5 @@
--- US09: signed-in staff can change a menu item's price and availability.
+-- US09: signed-in staff can change a menu item's price and availability, and
+-- customers are never charged a total they did not see.
 -- Apply once, after 0010. Agree the timing with the team first.
 --
 -- The menu tables stay read-only for everyone. These two functions are the only
@@ -101,3 +102,39 @@ revoke all on function public.set_menu_item_price(bigint, integer, integer) from
 revoke all on function public.set_menu_item_availability(bigint, boolean, boolean) from public, anon;
 grant execute on function public.set_menu_item_price(bigint, integer, integer) to authenticated;
 grant execute on function public.set_menu_item_availability(bigint, boolean, boolean) to authenticated;
+
+-- Places an order only if the total still matches what the customer saw.
+-- The normal order function works out the real total. If a price changed, the error
+-- below cancels everything it just saved. A retry of an order that was already saved
+-- ("duplicate") is returned as it is, even if prices changed afterwards.
+create function public.submit_order_with_expected_total(
+  p_idempotency_key uuid,
+  p_items jsonb,
+  p_delivery jsonb,
+  p_customer_access_token text,
+  p_expected_total_sen bigint
+)
+returns table (outcome text, order_reference text, total_sen bigint)
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  v_result record;
+begin
+  select submitted.outcome, submitted.order_reference, submitted.total_sen
+  into v_result
+  from public.submit_order_with_customer_access_token(
+    p_idempotency_key, p_items, p_delivery, p_customer_access_token
+  ) as submitted;
+
+  if v_result.outcome = 'created' and v_result.total_sen is distinct from p_expected_total_sen then
+    raise exception 'Order total changed' using errcode = '22023';
+  end if;
+
+  return query select v_result.outcome::text, v_result.order_reference::text, v_result.total_sen::bigint;
+end;
+$function$;
+
+revoke all on function public.submit_order_with_expected_total(uuid, jsonb, jsonb, text, bigint) from public;
+grant execute on function public.submit_order_with_expected_total(uuid, jsonb, jsonb, text, bigint) to anon, authenticated;

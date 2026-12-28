@@ -1,6 +1,5 @@
 import { SupabaseConfigError } from "@/lib/supabase/env";
 import { DeliveryBatchLoadError, getDeliveryBatches } from "@/lib/delivery-batch-store";
-import { assertExpectedTotal } from "@/lib/checkout-price-check";
 import { createSupabaseOrderStore } from "@/lib/supabase/order-store";
 import {
   isIdempotencyKey,
@@ -37,9 +36,12 @@ export async function POST(request: Request) {
   if (!isCustomerAccessToken(customerAccessToken)) {
     return Response.json({ error: "A valid customer access token is required." }, { status: 400, headers: noStore });
   }
-  // The total the customer saw. Only compared with the real one, never saved.
+  // The total the customer saw. The database compares it with the real one; it is never saved.
   const expectedTotalSen = requestBody?.expectedTotalSen;
-  if (expectedTotalSen !== undefined && !Number.isSafeInteger(expectedTotalSen)) {
+  if (
+    expectedTotalSen !== undefined &&
+    (typeof expectedTotalSen !== "number" || !Number.isSafeInteger(expectedTotalSen))
+  ) {
     return Response.json({ error: "Your cart or delivery details are invalid." }, { status: 400, headers: noStore });
   }
   const orderBody = requestBody
@@ -50,19 +52,12 @@ export async function POST(request: Request) {
     const client = await createClient();
     const now = new Date();
     const batches = await getDeliveryBatches(client);
-    const store = createSupabaseOrderStore(client);
+    const store = createSupabaseOrderStore(client, expectedTotalSen);
     const result = await submitOrder(
       orderBody,
       idempotencyKey,
       customerAccessToken,
-      {
-        async submit(key, token, order) {
-          if (typeof expectedTotalSen === "number") {
-            await assertExpectedTotal(client, order.items, expectedTotalSen);
-          }
-          return store.submit(key, token, order);
-        },
-      },
+      store,
       now,
       batches,
     );
