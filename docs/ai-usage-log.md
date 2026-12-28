@@ -831,3 +831,16 @@ changing the original US05 or US06 branches, applying migrations, or integrating
   "Very large" means the finished PDF would pass 4 MB, because Vercel refuses replies above 4.5 MB.
 - **Verification:** 479 automated tests and 100 checks on the practice site passed. Sample receipts only.
 - **Not tested yet:** real bank PDF receipts and the real Supabase project.
+
+## 2026-12-28: Final check of all 14 Sprint 3 issues (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+- **Task:** check every assigned GitHub issue against the code, run every check again, and prepare the pull
+  request text.
+- **Produced:** `docs/sprint3-admin-summary.md`, which links each issue to what was done.
+- **What we corrected:** the customer's saved order listed "Ayam Cheesy" twice with no difference. It now shows
+  the menu codes M2 and MY2.
+- **Verification:** 479 automated tests, 48 database checks, 100 checks on the practice site, a clean install and
+  a production build all passed. Made-up data only.
+- **Not tested yet:** the real Supabase project. Pravein will run migrations 0010 and 0011 when we decide to push.
