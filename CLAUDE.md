@@ -52,18 +52,33 @@ cleverness.
 
 ## Current Scope
 
-**Sprint 2 (ends with the presentation on Thu 10 Dec 2026): US05, US06, US07**
+**Sprint 3 (deadline Thu 31 Dec 2026):** split between two branches that are merged at the end.
+
+| Who | What |
+| --- | --- |
+| Pravein (`feature/sprint3-admin`) | Order summary PDF (#47-51), sales report (#66-69), US09 menu editing (#75-79) |
+| Mutallib | Sequential references, simplified tracking, rider search, US08 delivery groups |
+
+Decisions from Sprint 3 (Pravein's part):
+
+- One PDF layout for customers and staff, built from **saved order prices**. It includes name, phone,
+  address and payment status. Customers need the token saved on their phone; staff must be signed in.
+- **Sales** counts verified orders only, by the Malaysia date the order was placed, including delivery.
+- Staff can change only an item's **price** and **availability**. There is no maximum price.
+- If prices change while a customer is at checkout, they must see the new total before ordering.
+
+**Sprint 2 (ended with the presentation on Thu 10 Dec 2026), done: US05, US06, US07**
 
 | Story | What |
 | --- | --- |
 | US05 | Receipt upload with payment reference ID; staff verify / reject (with reason) / undo; WhatsApp message for rejections |
-| US06 | Kitchen totals of verified (paid) items per day and batch, with a staff header (Orders · Kitchen · Sign out) |
+| US06 | Kitchen totals of verified (paid) items per day and batch, with a staff header (Orders · Kitchen · Sales · Menu · Sign out) |
 | US07 | Token-protected customer tracking and fulfillment updates recorded by restaurant staff |
 
 **Sprint 1 (9-20 Nov 2026), done:** US01 menu, US02 cart, US03 delivery batch and location,
 US04 order submission and restricted staff queue.
 
-Still **delivery-only**. US08-US11 come in later sprints. US12-US16 are out of scope unless the team
+Still **delivery-only**. US10-US11 come in later sprints. US12-US16 are out of scope unless the team
 says otherwise.
 
 Decisions from US05 that later stories build on:

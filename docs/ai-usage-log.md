@@ -725,3 +725,40 @@ changing the original US05 or US06 branches, applying migrations, or integrating
 - The standard production build stopped when it could not reach Google Fonts. An offline production
   build passed with the bundled Geist font and placeholder Supabase settings supplied to the build
   process. These checks used mocks or fixtures for Supabase. Migration 0009 was not applied.
+
+## 2026-12-28: Sprint 3 admin work: menu editing, order PDF, sales dashboard (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+### Task
+- Issues #47-51 (order summary PDF), #66-69 (sales report), #75-79 (US09 menu editing), plus fixes.
+
+### Prompt / approach
+- Shared Mutallib's task split and the owner's comments. The agent read the issues and the code, then
+  wrote a plan with questions. Pravein answered them and shared an example dashboard before any code
+  was written.
+
+### What the agent produced
+- Staff **Menu** page: change one item's price or availability, with a warning if someone else
+  changed it first.
+- One PDF layout for customers and staff, built from the saved order.
+- Staff **Sales** page: daily, monthly and yearly totals, charts, best sellers and the day's orders.
+- Migrations 0010 and 0011 (written, **not applied** to Supabase).
+- Fixes: a price change during checkout now asks the customer to check the new total; a sold-out item
+  no longer says "retry"; the "Needs review" pill that looked like a button is gone.
+
+### What we corrected
+- Pravein kept name and phone in the PDF, replaced the saved picture with the PDF, and removed the
+  suggested maximum price because the owner never asked for one.
+- Looking at the real screens found a bug the tests had missed ("RM,336.51"). It now has a test.
+
+### Verification
+- `npm test`: 460 tests passed. Lint passed.
+- All 11 migrations ran in order in a temporary in-memory Postgres with a simplified stand-in for
+  Supabase sign-in and storage. 37 checks on the new functions passed (permissions, conflicts, old
+  prices kept, Malaysia midnight).
+- **Not tested yet:** the signed-in staff pages and saving against the real Supabase project.
+
+### What we learned
+- A test that passes does not mean the screen looks right. Check the page as well.
+- Supabase returns at most 1,000 rows per request, so monthly totals are added up in the database.

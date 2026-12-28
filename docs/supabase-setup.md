@@ -253,6 +253,29 @@ stay outside the response. The QR payment and private receipt upload continue th
    post-receipt transitions. Confirm that a non-staff caller cannot advance fulfillment and that
    payment undo succeeds before preparation and fails after it starts.
 
+### Sprint 3: order PDF, sales totals and menu editing (migrations 0010 and 0011)
+
+**Tell the team before running these.** Run each file once, in this order, after 0009:
+
+1. `supabase/migrations/0010_order_reports.sql` adds two read-only functions: the customer's own
+   order summary for the PDF, and sales totals for a month or year.
+2. `supabase/migrations/0011_menu_editing.sql` adds two staff-only functions: change one item's price,
+   and change one item's availability. The menu tables stay read-only for everyone.
+
+They do not change any table or saved order. Until 0010 is run, the customer PDF and the Monthly and
+Yearly sales views show an error (staff PDFs and Daily sales work). Until 0011 is run, saving a menu
+change shows an error.
+
+**Check afterwards, in the development project:**
+
+1. Place an order and press **Download PDF** on the payment page. Compare it with the staff copy.
+2. Change that item's price in **Menu**. The old order's PDF must keep the old price, and a new order
+   must use the new price.
+3. Open checkout on a phone, change the price as staff, then place the order. The customer must see
+   the new total before ordering.
+4. Mark an item sold out, check that it cannot be ordered, then restore it.
+5. Verify a payment. Check that the total on **Sales** goes up by exactly that order's total.
+
 ## Good to know
 
 - **Free projects pause after about a week with no activity.** Restoring takes one click in the
