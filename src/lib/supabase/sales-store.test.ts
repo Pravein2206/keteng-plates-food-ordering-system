@@ -13,7 +13,7 @@ const row = {
   delivery_batch_label: "Lunch 1",
   payment_status: "verified",
   total_sen: 1000,
-  order_items: [{ menu_item_id: 1, item_name: "Test Rice", quantity: 1, line_total_sen: 800 }],
+  order_items: [{ menu_item_id: 1, item_code: "T1", item_name: "Test Rice", quantity: 1, line_total_sen: 800 }],
 };
 
 function fakeClient({ role = "staff", rows = 1, failing = false } = {}) {

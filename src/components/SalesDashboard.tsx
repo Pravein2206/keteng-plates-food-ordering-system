@@ -21,9 +21,14 @@ function Card({ id, title, children }: { id: string; title: string; children: Re
   );
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note?: ReactNode }) {
+function Tile({ label, value, note, wide }: { label: string; value: string; note?: ReactNode; wide?: boolean }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-border bg-surface p-4 text-center shadow-card">
+    <div
+      className={`min-w-0 rounded-2xl border border-border bg-surface p-4 text-center shadow-card ${
+        // Full width on phones, so a large amount stays on one line.
+        wide ? "col-span-2 lg:col-span-1" : ""
+      }`}
+    >
       <dt className="text-sm font-semibold text-text-muted">{label}</dt>
       <dd className="mt-1 text-2xl font-bold wrap-anywhere text-brand-green-dark sm:text-3xl">{value}</dd>
       {note ? <dd className="mt-1 text-xs text-text-muted">{note}</dd> : null}
@@ -55,7 +60,7 @@ function DayOrders({ orders }: { orders: SalesOrderRow[] }) {
             </div>
           </div>
           <p className="mt-1">
-            {order.order_items.map((item) => `${item.item_name} × ${item.quantity}`).join(", ")}
+            {order.order_items.map((item) => `${item.item_code} ${item.item_name} × ${item.quantity}`).join(", ")}
           </p>
           {order.payment_status === "verified" ? null : <p className="mt-1 text-xs font-semibold">Not counted in sales</p>}
         </li>
@@ -92,6 +97,7 @@ export function SalesDashboard({
       <h2 className="mt-5 text-lg font-bold text-brand-green-dark">{period.label}</h2>
       <dl className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile
+          wide
           label="Total sales"
           value={formatRinggitWithCommas(report.salesSen)}
           note={`Includes ${formatRinggitWithCommas(report.deliverySen)} delivery`}
@@ -102,6 +108,7 @@ export function SalesDashboard({
           value={report.paidOrders ? formatRinggitWithCommas(Math.round(report.salesSen / report.paidOrders)) : "–"}
         />
         <Tile
+          wide
           label="Needs review"
           value={String(waiting)}
           note={

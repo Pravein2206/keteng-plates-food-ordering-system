@@ -130,7 +130,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                       className="flex justify-between gap-3 py-1"
                     >
                       <span>
-                        {item.item_name} × {item.quantity}
+                        {item.item_code} {item.item_name} × {item.quantity}
                       </span>
                       <span className="shrink-0 tabular-nums">
                         {formatRinggit(item.line_total_sen)}

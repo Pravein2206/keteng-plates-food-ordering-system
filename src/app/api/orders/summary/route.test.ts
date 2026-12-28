@@ -24,7 +24,7 @@ const order = {
   delivery_batch_label: "Lunch 1",
   payment_status: "verified",
   total_sen: 1700,
-  order_items: [{ item_name: "Test Rice", unit_price_sen: 1500, quantity: 1, line_total_sen: 1500 }],
+  order_items: [{ item_code: "T1", item_name: "Test Rice", unit_price_sen: 1500, quantity: 1, line_total_sen: 1500 }],
 };
 const customer = (body: unknown) =>
   POST(new Request("http://localhost/api/orders/summary", { method: "POST", body: JSON.stringify(body) }));

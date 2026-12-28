@@ -17,7 +17,7 @@ const base: SalesOrderRow = {
   payment_status: "verified",
   fulfillment_status: "out_for_delivery",
   total_sen: 1700,
-  order_items: [{ menu_item_id: 1, item_name: "Test Rice", quantity: 1, line_total_sen: 1500 }],
+  order_items: [{ menu_item_id: 1, item_code: "T1", item_name: "Test Rice", quantity: 1, line_total_sen: 1500 }],
 };
 const orders = [base, { ...base, id: 2, reference: "KP-TEST-WAIT", payment_status: "pending_review" as const }];
 
@@ -81,6 +81,8 @@ describe("SalesDashboard", () => {
     for (const highest of [1, 1700, 43_210, 1_234_567]) {
       expect(chartMaximum(highest)).toBeGreaterThanOrEqual(highest);
     }
-    expect(chartMaximum(43_210)).toBe(80_000);
+    expect(chartMaximum(43_210)).toBe(60_000);
+    // About RM87,000 in a month must not be drawn on an RM200,000 scale.
+    expect(chartMaximum(8_700_000)).toBe(10_000_000);
   });
 });

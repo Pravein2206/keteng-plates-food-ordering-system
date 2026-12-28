@@ -10,8 +10,11 @@ export function chartMaximum(highestSen: number): number {
   if (highestSen <= 0) return 4_000;
   const step = highestSen / 4;
   const size = 10 ** Math.floor(Math.log10(step));
-  const niceStep = [1, 2, 5, 10].map((factor) => factor * size).find((value) => value >= step) ?? step;
-  return Math.max(400, Math.ceil(niceStep) * 4);
+  // Close steps, so the bars fill the chart. Whole ringgit only, so labels stay short.
+  const niceStep = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
+    .map((factor) => factor * size)
+    .find((value) => value >= step && value % 100 === 0);
+  return (niceStep ?? 100) * 4;
 }
 
 function axisLabel(sen: number, compact: boolean): string {
@@ -19,6 +22,12 @@ function axisLabel(sen: number, compact: boolean): string {
   if (ringgit === 0) return "RM0";
   if (compact) return `RM${(ringgit / 1000).toLocaleString("en-MY", { maximumFractionDigits: 1 })}k`;
   return `RM${ringgit.toLocaleString("en-MY")}`;
+}
+
+// From RM1,000 the label above a bar drops the sen, so labels do not run into each other.
+// The exact amount is shown when a bar is tapped, hovered or focused.
+function barLabel(sen: number): string {
+  return sen < 100_000 ? formatRinggitWithCommas(sen) : `RM${Math.round(sen / 100).toLocaleString("en-MY")}`;
 }
 
 export function SalesBarChart({
@@ -69,10 +78,13 @@ export function SalesBarChart({
                   />
                   {bar.salesSen > 0 && (showAllValues || index === best) ? (
                     <span
-                      className="absolute text-xs font-bold whitespace-nowrap text-foreground"
+                      className={`absolute text-xs font-bold whitespace-nowrap text-foreground ${
+                        // With many thin bars, keep the label inside the card at both ends.
+                        showAllValues ? "" : tooltipSide
+                      }`}
                       style={{ bottom: `calc(${height}% + 4px)` }}
                     >
-                      {formatRinggitWithCommas(bar.salesSen)}
+                      {barLabel(bar.salesSen)}
                     </span>
                   ) : null}
                 </span>
@@ -85,7 +97,7 @@ export function SalesBarChart({
                   {shortLabel(bar, index)}
                 </span>
                 <span
-                  className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded-lg bg-brand-green-dark px-3 py-2 text-xs whitespace-nowrap text-white group-hover:block group-focus-visible:block ${tooltipSide}`}
+                  className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded-lg bg-brand-green-dark px-3 py-2 text-xs whitespace-nowrap text-white group-hover:block group-focus:block ${tooltipSide}`}
                 >
                   <span className="block text-sm font-bold">{formatRinggitWithCommas(bar.salesSen)}</span>
                   {bar.label} · {bar.paidOrders} paid

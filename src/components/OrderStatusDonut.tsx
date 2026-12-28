@@ -40,7 +40,7 @@ export function OrderStatusDonut({ counts }: { counts: Record<PaymentStatus, num
             );
           })}
         </g>
-        <text x="55" y="56" textAnchor="middle" fontSize="22" fontWeight="700" fill="#18352b">
+        <text x="55" y="56" textAnchor="middle" fontSize={total > 9_999 ? 17 : 22} fontWeight="700" fill="#18352b">
           {total}
         </text>
         <text x="55" y="69" textAnchor="middle" fontSize="8.5" fill="#496257">

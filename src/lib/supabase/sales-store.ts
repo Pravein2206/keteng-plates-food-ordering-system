@@ -28,7 +28,7 @@ async function getDayOrders(client: SupabaseClient, period: SalesPeriod): Promis
     const { data, error } = await client
       .from("orders")
       .select(
-        "id, reference, created_at, delivery_batch_id, delivery_batch_label, payment_status, fulfillment_status, total_sen, order_items (menu_item_id, item_name, quantity, line_total_sen)",
+        "id, reference, created_at, delivery_batch_id, delivery_batch_label, payment_status, fulfillment_status, total_sen, order_items (menu_item_id, item_code, item_name, quantity, line_total_sen)",
       )
       .gte("created_at", period.start)
       .lt("created_at", period.end)

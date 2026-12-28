@@ -17,7 +17,7 @@ const order = (id: number, overrides: Partial<SalesOrderRow> = {}): SalesOrderRo
   payment_status: "verified",
   fulfillment_status: "not_started",
   total_sen: 1700,
-  order_items: [{ menu_item_id: 1, item_name: "Test Rice", quantity: 1, line_total_sen: 1500 }],
+  order_items: [{ menu_item_id: 1, item_code: "T1", item_name: "Test Rice", quantity: 1, line_total_sen: 1500 }],
   ...overrides,
 });
 const batches = [
@@ -83,7 +83,7 @@ describe("buildDayReport", () => {
     const orders = [
       order(1),
       order(2, { delivery_batch_id: "lunch-2", delivery_batch_label: "Lunch 2", total_sen: 3200, order_items: [
-        { menu_item_id: 1, item_name: "Test Rice", quantity: 2, line_total_sen: 3000 },
+        { menu_item_id: 1, item_code: "T1", item_name: "Test Rice", quantity: 2, line_total_sen: 3000 },
       ] }),
       order(3, { payment_status: "pending_review" }),
       order(4, { payment_status: "rejected" }),
@@ -92,7 +92,7 @@ describe("buildDayReport", () => {
     const report = buildDayReport(orders, batches);
     expect(report).toMatchObject({ salesSen: 4900, deliverySen: 400, paidOrders: 2 });
     expect(report.bars.map((bar) => bar.salesSen)).toEqual([1700, 3200]);
-    expect(report.topItems).toEqual([{ name: "Test Rice", quantity: 3 }]);
+    expect(report.topItems).toEqual([{ name: "T1 Test Rice", quantity: 3 }]);
     const listed = orders.filter((row) => row.payment_status === "verified");
     expect(listed.reduce((sum, row) => sum + row.total_sen, 0)).toBe(report.salesSen);
   });

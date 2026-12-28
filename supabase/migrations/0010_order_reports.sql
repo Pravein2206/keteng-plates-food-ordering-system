@@ -52,6 +52,7 @@ begin
     'order_items', (
       select pg_catalog.jsonb_agg(
         pg_catalog.jsonb_build_object(
+          'item_code', items.item_code,
           'item_name', items.item_name,
           'unit_price_sen', items.unit_price_sen,
           'quantity', items.quantity,
@@ -140,7 +141,8 @@ begin
     sold_items as (
       select
         items.menu_item_id,
-        pg_catalog.max(items.item_name) as item_name,
+        -- Code first: a set and an add-on can share a name.
+        pg_catalog.max(items.item_code) || ' ' || pg_catalog.max(items.item_name) as item_name,
         pg_catalog.sum(items.quantity) as quantity,
         pg_catalog.sum(items.line_total_sen) as sales_sen
       from period_orders

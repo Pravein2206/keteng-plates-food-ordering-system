@@ -14,8 +14,8 @@ const row = {
   payment_status: "verified",
   total_sen: 2500,
   order_items: [
-    { item_name: "Test Rice Set", unit_price_sen: 1500, quantity: 1, line_total_sen: 1500 },
-    { item_name: "Test Noodles", unit_price_sen: 400, quantity: 2, line_total_sen: 800 },
+    { item_code: "T1", item_name: "Test Rice Set", unit_price_sen: 1500, quantity: 1, line_total_sen: 1500 },
+    { item_code: "T2", item_name: "Test Noodles", unit_price_sen: 400, quantity: 2, line_total_sen: 800 },
   ],
 };
 const summary = () => toOrderSummary(row) as OrderSummary;

@@ -91,6 +91,7 @@ export type SalesReport = {
   paidOrders: number;
   statusCounts: Record<PaymentStatus, number>;
   bars: SalesBar[];
+  // Names start with the menu code: "Ayam Cheesy" is both a set (M2) and an add-on (MY2).
   topItems: { name: string; quantity: number }[];
 };
 
@@ -103,7 +104,7 @@ export type SalesOrderRow = {
   payment_status: PaymentStatus;
   fulfillment_status: FulfillmentStatus;
   total_sen: number;
-  order_items: { menu_item_id: number; item_name: string; quantity: number; line_total_sen: number }[];
+  order_items: { menu_item_id: number; item_code: string; item_name: string; quantity: number; line_total_sen: number }[];
 };
 
 const emptyCounts = (): Record<PaymentStatus, number> => ({
@@ -140,7 +141,7 @@ export function buildDayReport(orders: SalesOrderRow[], batches: { id: string; l
 
     for (const line of order.order_items) {
       foodSen += line.line_total_sen;
-      const item = items.get(line.menu_item_id) ?? { name: line.item_name, quantity: 0 };
+      const item = items.get(line.menu_item_id) ?? { name: `${line.item_code} ${line.item_name}`, quantity: 0 };
       item.quantity += line.quantity;
       items.set(line.menu_item_id, item);
     }

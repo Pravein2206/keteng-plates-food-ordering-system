@@ -44,7 +44,8 @@ export function toOrderSummary(value: unknown): OrderSummary | null {
   const items: OrderSummary["items"] = [];
   for (const item of row.order_items as Record<string, unknown>[]) {
     if (
-      !isText(item?.item_name) ||
+      !isText(item?.item_code) ||
+      !isText(item.item_name) ||
       !isAmount(item.quantity) ||
       !isAmount(item.unit_price_sen) ||
       !isAmount(item.line_total_sen)
@@ -52,7 +53,8 @@ export function toOrderSummary(value: unknown): OrderSummary | null {
       return null;
     }
     items.push({
-      name: item.item_name,
+      // The code tells apart items that share a name, such as a set and its add-on.
+      name: `${item.item_code} ${item.item_name}`,
       quantity: item.quantity,
       unitPriceSen: item.unit_price_sen,
       lineTotalSen: item.line_total_sen,
