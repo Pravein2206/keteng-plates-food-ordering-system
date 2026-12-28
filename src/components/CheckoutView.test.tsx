@@ -166,6 +166,20 @@ describe("CheckoutView", () => {
     expect(routerReplace).toHaveBeenCalledWith("/payment");
   });
 
+  test("a missing batch is explained above the choices", () => {
+    startWith([{ itemId: testMain.id, quantity: 1 }]);
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Test Customer" } });
+    fireEvent.change(screen.getByLabelText("Malaysian phone number"), { target: { value: "012-345 6789" } });
+    fireEvent.change(screen.getByLabelText("Delivery address"), { target: { value: "12 Test Street" } });
+    fireEvent.click(placeOrderButton());
+
+    const error = screen.getByRole("alert");
+    expect(error.textContent).toBe("Choose an available delivery batch.");
+    const firstBatch = screen.getByRole("radio", { name: /Lunch 1/ });
+    expect(error.compareDocumentPosition(firstBatch)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(document.activeElement).toBe(screen.getByRole("group", { name: "Delivery batch" }));
+  });
+
   test("a menu change during checkout loads the new prices and shows them before the customer orders again", async () => {
     const fetch = vi.fn().mockResolvedValue(
       Response.json({ error: "Menu prices have changed.", code: "menu_changed" }, { status: 409 }),

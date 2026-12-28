@@ -844,3 +844,16 @@ changing the original US05 or US06 branches, applying migrations, or integrating
 - **Verification:** 479 automated tests, 48 database checks, 100 checks on the practice site, a clean install and
   a production build all passed. Made-up data only.
 - **Not tested yet:** the real Supabase project. Pravein will run migrations 0010 and 0011 when we decide to push.
+
+## 2026-12-28: One-tap checkout and pull request (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+- **Task:** remove the unnecessary review button, run the final check, push the branch and open the pull request.
+  Pravein ran migrations 0010 and 0011 on Supabase.
+- **Decision:** the site had several things called "review", so the agent asked. Pravein chose "Review delivery
+  details" at checkout.
+- **What changed:** customers fill in the form and tap **Place order** once. The total is on the button.
+- **What we corrected:** on phones, the missing-batch message was hidden behind the button. It is now above the
+  choices.
+- **Verification:** 480 automated tests, 48 database checks, 100 practice-site checks and a production build passed.

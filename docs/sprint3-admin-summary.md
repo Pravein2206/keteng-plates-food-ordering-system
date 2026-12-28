@@ -14,15 +14,17 @@ This finishes Pravein's Sprint 3 work: 14 issues in three parts.
 
 It also fixes problems found while testing.
 
+**Please do not merge yet.** Mutallib reviews this first, then builds the remaining Sprint 3 work on top of it.
+
 ## Before this goes live
 
-- [ ] Run `supabase/migrations/0010_order_reports.sql` in the Supabase SQL Editor (once)
-- [ ] Then run `supabase/migrations/0011_menu_editing.sql` (once)
+- [x] Run `supabase/migrations/0010_order_reports.sql` in the Supabase SQL Editor (done 28 Dec 2026)
+- [x] Then run `supabase/migrations/0011_menu_editing.sql` (done 28 Dec 2026)
 - [ ] Do the 5-step check in `docs/supabase-setup.md` ("Sprint 3")
 - [ ] Teammates run `npm install` once (new packages: `@react-pdf/renderer` and `pdf-lib`)
 
-The migrations only add functions. They do not change any table, menu item or saved order. Until they are
-run, the customer PDF, Monthly and Yearly sales, and saving menu changes show an error.
+The migrations only add functions. They do not change any table, menu item or saved order. They are
+already run on the shared Supabase project, so do not run them again there.
 
 ## Issues completed
 
@@ -62,6 +64,8 @@ Added at the team's request: Monthly and Yearly views, charts and best sellers.
 
 ## Problems found and fixed
 
+- **Checkout takes one tap:** the separate "Review delivery details" button is gone. The total is on the
+  **Place order** button, mistakes in the form are pointed out, and pressing Enter never places an order.
 - **Price changes during checkout:** the customer now sees the new total and confirms it before ordering.
 - **Lost connection after ordering:** trying again finds the saved order instead of wrongly reporting a price change.
 - **Repeated "Needs review" label:** removed from the order card because it looked like a button.
@@ -70,7 +74,7 @@ Added at the team's request: Monthly and Yearly views, charts and best sellers.
 
 ## How it was tested (28 Dec 2026)
 
-- 479 automated tests passed. ESLint and TypeScript found no problems.
+- 480 automated tests passed. ESLint and TypeScript found no problems.
 - A clean install and production build succeeded.
 - All 11 migrations ran in order on a test copy of the database, and 48 database checks passed. Guests, riders
   and customers could not change the menu.
@@ -81,7 +85,8 @@ All test data was made up. No real customer data was used.
 
 ## Not tested yet
 
-- The real Supabase project (migrations 0010 and 0011 have not been run there).
+- The full 5-step check on the real Supabase project. The new functions are there, and they refuse visitors who
+  are not signed in.
 - Receipts from real banks.
 
 ## Known limits

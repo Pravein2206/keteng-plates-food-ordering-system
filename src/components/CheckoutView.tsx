@@ -403,6 +403,12 @@ export function CheckoutView({
             className="rounded-3xl border border-border bg-surface p-4 shadow-card outline-none sm:p-6"
           >
             <legend className="px-1 text-lg font-bold text-brand-green-dark">Delivery batch</legend>
+            {/* Above the choices: below them, the phone button would cover it. */}
+            {errors.batchId ? (
+              <p id="batch-error" role="alert" className="state-enter mb-3 text-sm font-semibold text-brand-rust">
+                {errors.batchId}
+              </p>
+            ) : null}
             <div className="grid gap-2 sm:grid-cols-2">
               {deliveryBatches.map((batch) => {
                 const availability = getDeliveryBatchAvailability(batch, now);
@@ -437,11 +443,6 @@ export function CheckoutView({
                 );
               })}
             </div>
-            {errors.batchId ? (
-              <p id="batch-error" role="alert" className="state-enter mt-2 text-sm text-brand-rust">
-                {errors.batchId}
-              </p>
-            ) : null}
           </fieldset>
 
           {/* Only a tap places the order. Pressing Enter in a field does nothing. */}
