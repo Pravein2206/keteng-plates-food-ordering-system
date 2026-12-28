@@ -296,7 +296,7 @@ with an individual Supabase Auth account whose trusted `app_metadata.role` is
 The database checks the same role, token expiry and assignment before returning
 delivery details. Keep staff access separate.
 
-US08 will assign and reassign `orders.rider_id` using the rider's Auth user ID.
+US08 assigns and reassigns `orders.rider_id` using the rider's Auth user ID.
 Existing orders start unassigned. Only verified orders assigned to the signed-in
 rider are visible by exact reference. Missing, unpaid and out-of-scope orders all
 return the same result. The database limits each rider to 15 lookups and updates
@@ -306,13 +306,27 @@ The shared fulfillment trigger records the last actor and time. The private
 `rider_delivery_events` table retains each successful rider action. Payment review,
 receipt access and menu changes remain staff-only.
 
+## Staff dispatch (US08)
+
+Apply `0015_staff_dispatch.sql` after 0014. Staff use `/staff/dispatch` to select
+a Malaysia calendar day. The dashboard groups verified, undelivered orders by
+saved batch ID and trimmed address. It retains the original address, instructions
+and batch label. The rider list uses active Auth accounts with the trusted rider
+role and shows their email to staff.
+
+The assignment RPC locks eligible orders and checks the expected order IDs,
+riders and delivery states before updating only `orders.rider_id`. A changed
+group or stale assignment requires a refresh. Riders gain or lose access on
+their next request. Verify the live Auth schema and both staff and rider accounts
+before rollout.
+
 For local verification, install the `pg` client outside the app and make it available
 through `NODE_PATH`. Set `PGPORT` to a disposable loopback PostgreSQL cluster with
 `pgcrypto` and run the following with Node 24. Each suite creates and drops a test
 database with synthetic orders and simulated Supabase auth and storage interfaces.
 
 ```sh
-node --test supabase/dev/test-order-references.mjs supabase/dev/test-delivery-tracking.mjs supabase/dev/test-rider-deliveries.mjs
+node --test supabase/dev/test-order-references.mjs supabase/dev/test-delivery-tracking.mjs supabase/dev/test-rider-deliveries.mjs supabase/dev/test-staff-dispatch.mjs
 ```
 
 ## Good to know

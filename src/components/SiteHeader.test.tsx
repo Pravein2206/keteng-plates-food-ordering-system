@@ -37,6 +37,7 @@ describe("SiteHeader", () => {
     renderHeaderAt("/staff/kitchen");
     const nav = screen.getByRole("navigation", { name: "Staff navigation" });
     expect(screen.getByRole("link", { name: "Orders" }).getAttribute("href")).toBe("/staff/orders");
+    expect(screen.getByRole("link", { name: "Dispatch" }).getAttribute("href")).toBe("/staff/dispatch");
     expect(screen.getByRole("link", { name: "Kitchen" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("button", { name: "Sign out" })).toBeDefined();
     expect(nav.textContent).not.toMatch(/Order now/);

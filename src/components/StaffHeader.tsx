@@ -8,6 +8,7 @@ import { StaffLogoutButton } from "./StaffLogoutButton";
 const STAFF_LINKS = [
   { href: "/staff/orders", label: "Orders" },
   { href: "/staff/kitchen", label: "Kitchen" },
+  { href: "/staff/dispatch", label: "Dispatch" },
 ];
 
 export function StaffHeader({ pathname }: { pathname: string }) {
@@ -28,7 +29,7 @@ export function StaffHeader({ pathname }: { pathname: string }) {
         </Link>
 
         {isSignInPage ? null : (
-          <nav aria-label="Staff navigation" className="flex items-center gap-1">
+          <nav aria-label="Staff navigation" className="flex flex-wrap items-center gap-1">
             {STAFF_LINKS.map((link) => {
               const isActive = pathname === link.href;
               return (

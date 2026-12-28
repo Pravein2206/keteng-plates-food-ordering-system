@@ -1,10 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function StaffLogoutButton({ role = "staff" }: { role?: "staff" | "rider" }) {
-  const router = useRouter();
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -18,12 +16,7 @@ export function StaffLogoutButton({ role = "staff" }: { role?: "staff" | "rider"
         setError(result.error ?? "Could not sign out. Please try again.");
         return;
       }
-      if (role === "rider") {
-        window.location.replace("/rider/login");
-        return;
-      }
-      router.replace("/staff/login");
-      router.refresh();
+      window.location.replace(`/${role}/login`);
     } catch {
       setError("Could not reach the sign-out service. Try again.");
     } finally {

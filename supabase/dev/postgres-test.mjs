@@ -25,7 +25,7 @@ export async function submit({ key, token }, quantity = 1, client = db) {
 }
 
 export async function setupDatabase() {
-  // The two suites may start together. Serialize creation of cluster-wide roles.
+  // Suites may start together. Serialize creation of cluster-wide roles.
   await admin.query(`
     begin;
     select pg_advisory_xact_lock(9013);
@@ -39,7 +39,8 @@ export async function setupDatabase() {
   // Minimal Supabase auth and storage interfaces for the real migrations.
   await db.query(`
     create schema auth;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb,
+      deleted_at timestamptz, banned_until timestamptz);
     create function auth.jwt() returns jsonb language sql as $$
       select nullif(current_setting('request.jwt.claims', true), '')::jsonb
     $$;
