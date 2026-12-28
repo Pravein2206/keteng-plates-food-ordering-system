@@ -1,6 +1,6 @@
 "use client"; // Next.js error pages must run in the browser.
 
-// Shown when a staff page (order queue or kitchen totals) cannot load its data,
+// Shown when a staff page (orders, kitchen, sales or menu) cannot load its data,
 // instead of the customer "couldn't load the menu" message.
 export default function StaffError({ retry }: { error: unknown; retry: () => void }) {
   return (
