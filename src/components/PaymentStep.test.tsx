@@ -128,7 +128,7 @@ describe("PaymentStep", () => {
     expect(uploadPaymentReceipt).not.toHaveBeenCalled();
   });
 
-  test("uploads, then shows Payment Under Review and Save order details", async () => {
+  test("uploads, then shows Payment Under Review and the PDF download", async () => {
     saveOrder(localStorage, order);
     uploadPaymentReceipt.mockResolvedValue("attached");
     render(<PaymentStep order={order} savedOnPhone />);
@@ -146,7 +146,7 @@ describe("PaymentStep", () => {
       receipt: { contentType: "image/png", extension: "png" },
     });
     expect(screen.getByRole("heading", { name: "Payment Under Review" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Save order details" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Download PDF" })).toBeDefined();
     expect(loadSavedOrder(localStorage)).toMatchObject({
       paymentStatus: "pending_review",
       paymentReference: "BANK1234",

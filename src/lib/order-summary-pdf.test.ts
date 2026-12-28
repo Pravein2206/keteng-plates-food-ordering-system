@@ -1,0 +1,92 @@
+// @vitest-environment node
+import { inflateSync } from "node:zlib";
+import { describe, expect, test } from "vitest";
+import { orderSummaryFileName, toOrderSummary, type OrderSummary } from "./order-summary";
+import { renderOrderSummaryPdf, toPrintable } from "./order-summary-pdf";
+
+const row = {
+  reference: "KP-TEST-2345-ABCD",
+  created_at: "2026-12-09T16:30:00Z",
+  customer_full_name: "Test Customer",
+  phone_number: "+60123456789",
+  delivery_address: "12 Test Street",
+  delivery_batch_label: "Lunch 1",
+  payment_status: "verified",
+  total_sen: 2500,
+  order_items: [
+    { item_name: "Test Rice Set", unit_price_sen: 1500, quantity: 1, line_total_sen: 1500 },
+    { item_name: "Test Noodles", unit_price_sen: 400, quantity: 2, line_total_sen: 800 },
+  ],
+};
+const summary = () => toOrderSummary(row) as OrderSummary;
+
+// Reads the text back out of the PDF: unpack each stream, then decode its text pieces.
+function readPdf(pdf: Buffer) {
+  const raw = pdf.toString("latin1");
+  let text = "";
+  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    let content: string;
+    try {
+      content = inflateSync(Buffer.from(match[1], "latin1")).toString("latin1");
+    } catch {
+      continue;
+    }
+    for (const block of content.matchAll(/\[([^\]]*)\]\s*TJ/g)) {
+      for (const piece of block[1].matchAll(/<([0-9a-f]+)>/gi)) text += Buffer.from(piece[1], "hex").toString("latin1");
+      text += "\n";
+    }
+  }
+  return { raw, text, pages: (raw.match(/\/Type \/Page\b/g) ?? []).length };
+}
+
+describe("toOrderSummary", () => {
+  test("keeps the saved amounts and works out the delivery fee that was charged", () => {
+    expect(summary()).toMatchObject({ reference: row.reference, deliveryFeeSen: 200, totalSen: 2500 });
+  });
+
+  test("ignores private fields and refuses incomplete orders", () => {
+    const withPrivate = toOrderSummary({ ...row, receipt_path: "secret/path.png", rejection_note: "staff only" });
+    expect(JSON.stringify(withPrivate)).not.toMatch(/secret|staff only/);
+    expect(toOrderSummary({ ...row, order_items: [] })).toBeNull();
+    expect(toOrderSummary({ ...row, total_sen: 100 })).toBeNull();
+    expect(toOrderSummary(null)).toBeNull();
+  });
+
+  test("file names are safe for any reference format", () => {
+    expect(orderSummaryFileName("KP-TEST-2345-ABCD")).toBe("keteng-plates-KP-TEST-2345-ABCD.pdf");
+    expect(orderSummaryFileName('0000 0001"/..')).toBe("keteng-plates-0000-0001-.pdf");
+  });
+});
+
+describe("renderOrderSummaryPdf", () => {
+  test("has searchable reference, Malaysia date, details, items, fee and total", async () => {
+    const pdf = await renderOrderSummaryPdf(summary());
+    // One line of the PDF can be stored in several pieces, so join them before searching.
+    const text = readPdf(pdf).text.replaceAll("\n", "");
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    for (const expected of [
+      "KP-TEST-2345-ABCD", "10 Dec 2026", "Test Customer", "+60123456789", "12 Test Street", "Lunch 1",
+      "Payment Confirmed", "Test Rice Set", "RM15.00", "Test Noodles", "RM8.00", "RM2.00", "RM25.00",
+    ]) {
+      expect(text).toContain(expected);
+    }
+  });
+
+  test("a long order keeps every line and the final total across pages", async () => {
+    const items = Array.from({ length: 70 }, (_, index) => ({
+      name: `Item ${index + 1} ${"with a very long name ".repeat(5)}end${index + 1}`,
+      quantity: 1,
+      unitPriceSen: 100,
+      lineTotalSen: 100,
+    }));
+    const { text, pages } = readPdf(await renderOrderSummaryPdf({ ...summary(), items, totalSen: 7200 }));
+    expect(pages).toBeGreaterThan(2);
+    for (const index of [1, 35, 70]) expect(text).toContain(`end${index}`);
+    expect(text.match(/end\d+/g)).toHaveLength(70);
+    expect(text).toContain("RM72.00");
+  });
+
+  test("letters the font cannot draw become question marks", () => {
+    expect(toPrintable("Café 陈 😀 ’quote’\nLine 2")).toBe("Café ? ? 'quote', Line 2");
+  });
+});
