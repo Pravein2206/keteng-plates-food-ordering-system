@@ -807,3 +807,16 @@ changing the original US05 or US06 branches, applying migrations, or integrating
   (it is not applied to Supabase yet).
 - **Verification:** 465 automated tests, 37 database checks and 92 checks on the practice site passed.
 - **What we learned:** a status that is technically there can still be missed. Make the important one stand out.
+
+## 2026-12-28: Payment proof page in the staff PDF (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+- **Task:** Pravein asked for the payment proof inside the PDF, so the PDF is the final proof.
+- **What changed:** the staff PDF of a verified order has a second page with the customer's receipt photo,
+  the total, the payment reference and the verified time. No new migration is needed.
+- **Decisions:** only staff get the receipt photo, because receipts are private to staff. A PDF receipt, a
+  damaged photo or a deleted file gets a short note instead of the photo.
+- **What we corrected:** the PDF library silently left a blank page for a damaged photo. It now says so.
+- **Verification:** 475 automated tests and 97 checks on the practice site passed. Sample receipts only.
+- **Not tested yet:** receipts stored in the real Supabase project.

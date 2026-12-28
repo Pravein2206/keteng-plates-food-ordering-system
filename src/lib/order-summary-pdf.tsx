@@ -1,8 +1,8 @@
 // Draws the order summary PDF (server only).
-import { Document, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { MALAYSIA_TIME_ZONE } from "./delivery-batches";
 import { formatRinggit } from "./money";
-import { orderSummaryFileName, type OrderSummary } from "./order-summary";
+import { orderSummaryFileName, type OrderSummary, type PaymentProof } from "./order-summary";
 import { getPaymentTrackingLabel } from "./order-tracking";
 
 const styles = StyleSheet.create({
@@ -34,6 +34,8 @@ const styles = StyleSheet.create({
   totals: { marginTop: 10, marginLeft: "auto", width: 230 },
   totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 },
   grandTotal: { marginTop: 4, paddingTop: 7, borderTop: "1 solid #18352b", fontSize: 14, fontFamily: "Helvetica-Bold" },
+  proofImage: { marginTop: 16, height: 590, objectFit: "contain" },
+  proofNote: { marginTop: 16, padding: 14, border: "1 solid #e6dfd3" },
   footer: { position: "absolute", bottom: 26, left: 40, right: 40, fontSize: 9, color: "#496257" },
 });
 
@@ -51,7 +53,48 @@ export function toPrintable(text: string): string {
 const malaysiaTime = (time: string) =>
   new Date(time).toLocaleString("en-MY", { timeZone: MALAYSIA_TIME_ZONE, dateStyle: "medium", timeStyle: "short" });
 
-function OrderSummaryDocument({ order }: { order: OrderSummary }) {
+function Footer({ reference }: { reference: string }) {
+  return (
+    <Text
+      style={styles.footer}
+      fixed
+      render={({ pageNumber, totalPages }) => `${toPrintable(reference)}  ·  Page ${pageNumber} of ${totalPages}`}
+    />
+  );
+}
+
+const PROOF_NOTES = {
+  pdf: "The customer uploaded a PDF receipt. Open it with View receipt on the Orders page.",
+  unreadable: "The receipt file is damaged and cannot be shown here. Check it with View receipt on the Orders page.",
+  missing: "The receipt file is no longer stored. The payment reference above is kept as the record.",
+};
+
+function PaymentProofPage({ order, proof }: { order: OrderSummary; proof: PaymentProof }) {
+  return (
+    <Page size="A4" style={styles.page}>
+      <Text style={styles.brand}>Payment proof</Text>
+      <Text style={styles.title}>
+        {toPrintable(
+          [
+            `Order ${order.reference}`,
+            `Total paid ${formatRinggit(order.totalSen)}`,
+            ...(order.paymentReference ? [`Payment reference ${order.paymentReference}`] : []),
+            ...(order.verifiedAt ? [`Verified on ${malaysiaTime(order.verifiedAt)}`] : []),
+          ].join("  |  "),
+        )}
+      </Text>
+      {proof.kind === "image" ? (
+        // eslint-disable-next-line jsx-a11y/alt-text -- a PDF image, not an HTML <img>
+        <Image style={styles.proofImage} src={{ data: proof.data, format: proof.format }} />
+      ) : (
+        <Text style={styles.proofNote}>{PROOF_NOTES[proof.kind]}</Text>
+      )}
+      <Footer reference={order.reference} />
+    </Page>
+  );
+}
+
+function OrderSummaryDocument({ order, proof }: { order: OrderSummary; proof?: PaymentProof }) {
   const isPaid = order.paymentStatus === "verified";
   const details = [
     ["Order date", malaysiaTime(order.createdAt)],
@@ -112,24 +155,24 @@ function OrderSummaryDocument({ order }: { order: OrderSummary }) {
           </View>
         </View>
 
-        <Text
-          style={styles.footer}
-          fixed
-          render={({ pageNumber, totalPages }) =>
-            `${toPrintable(order.reference)}  ·  Page ${pageNumber} of ${totalPages}`
-          }
-        />
+        <Footer reference={order.reference} />
       </Page>
+      {isPaid && proof ? <PaymentProofPage order={order} proof={proof} /> : null}
     </Document>
   );
 }
 
-export function renderOrderSummaryPdf(order: OrderSummary): Promise<Buffer> {
-  return renderToBuffer(<OrderSummaryDocument order={order} />);
+export async function renderOrderSummaryPdf(order: OrderSummary, proof?: PaymentProof): Promise<Buffer> {
+  const pdf = await renderToBuffer(<OrderSummaryDocument order={order} proof={proof} />);
+  // The PDF library silently skips a damaged picture. Say so instead of leaving a blank page.
+  if (order.paymentStatus === "verified" && proof?.kind === "image" && !pdf.includes("/Subtype /Image")) {
+    return renderToBuffer(<OrderSummaryDocument order={order} proof={{ kind: "unreadable" }} />);
+  }
+  return pdf;
 }
 
-export async function orderSummaryPdfResponse(order: OrderSummary): Promise<Response> {
-  return new Response(new Uint8Array(await renderOrderSummaryPdf(order)), {
+export async function orderSummaryPdfResponse(order: OrderSummary, proof?: PaymentProof): Promise<Response> {
+  return new Response(new Uint8Array(await renderOrderSummaryPdf(order, proof)), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${orderSummaryFileName(order.reference)}"`,

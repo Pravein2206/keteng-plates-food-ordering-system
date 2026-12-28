@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { inflateSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
-import { orderSummaryFileName, toOrderSummary, type OrderSummary } from "./order-summary";
+import { orderSummaryFileName, toOrderSummary, toPaymentProof, type OrderSummary } from "./order-summary";
 import { renderOrderSummaryPdf, toPrintable } from "./order-summary-pdf";
 
 const row = {
@@ -20,6 +20,11 @@ const row = {
     { item_code: "T2", item_name: "Test Noodles", unit_price_sen: 400, quantity: 2, line_total_sen: 800 },
   ],
 };
+// A tiny synthetic picture, not a real receipt.
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
 const summary = () => toOrderSummary(row) as OrderSummary;
 
 // Reads the text back out of the PDF: unpack each stream, then decode its text pieces.
@@ -79,6 +84,28 @@ describe("renderOrderSummaryPdf", () => {
     const text = readPdf(await renderOrderSummaryPdf(order)).text.replaceAll("\n", "");
     expect(text).toContain("RM25.00");
     expect(text).not.toMatch(/PAID|Total paid|Payment Confirmed|TESTBANK1|Verified on/);
+  });
+
+  test("a verified order gets a payment proof page with the receipt photo", async () => {
+    const { raw, text, pages } = readPdf(await renderOrderSummaryPdf(summary(), toPaymentProof(png)));
+    expect(pages).toBe(2);
+    expect(raw).toContain("/Subtype /Image");
+    expect(text.replaceAll("\n", "")).toContain("Payment proof");
+  });
+
+  test.each([
+    ["a PDF receipt", Buffer.from("%PDF-1.7 test"), "uploaded a PDF receipt"],
+    ["a file that is not a picture", Buffer.from("not an image"), "damaged"],
+    ["a photo that was cut off", png.subarray(0, 40), "damaged"],
+  ])("%s gets a note instead of a picture", async (_name, file, note) => {
+    const { raw, text } = readPdf(await renderOrderSummaryPdf(summary(), toPaymentProof(file)));
+    expect(raw).not.toContain("/Subtype /Image");
+    expect(text.replaceAll("\n", "")).toContain(note);
+  });
+
+  test("an unpaid order never gets a payment proof page", async () => {
+    const order = toOrderSummary({ ...row, payment_status: "pending_review" }) as OrderSummary;
+    expect(readPdf(await renderOrderSummaryPdf(order, toPaymentProof(png))).pages).toBe(1);
   });
 
   test("a verified order without a saved reference still shows as paid", async () => {

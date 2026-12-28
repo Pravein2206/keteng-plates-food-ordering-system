@@ -1,8 +1,9 @@
 // GET /api/staff/orders/:orderId/summary
-// Returns the order summary PDF to signed-in staff.
+// Returns the order summary PDF to signed-in staff. Verified orders also get a page
+// with the customer's payment receipt.
 import { orderSummaryPdfResponse } from "@/lib/order-summary-pdf";
 import { isStaffUser, parseOrderId } from "@/lib/staff-orders";
-import { getStaffOrderSummary } from "@/lib/supabase/order-summary-store";
+import { getStaffOrderSummary, getStaffPaymentProof } from "@/lib/supabase/order-summary-store";
 import { createClient } from "@/lib/supabase/server";
 
 const failure = (error: string, status: number) =>
@@ -19,7 +20,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/staff/order
 
     const order = await getStaffOrderSummary(client, orderId);
     if (!order) return failure("Order not found.", 404);
-    return await orderSummaryPdfResponse(order);
+    const proof = order.paymentStatus === "verified" ? await getStaffPaymentProof(client, orderId) : undefined;
+    return await orderSummaryPdfResponse(order, proof);
   } catch {
     return failure("Could not prepare the order PDF. Please try again.", 503);
   }

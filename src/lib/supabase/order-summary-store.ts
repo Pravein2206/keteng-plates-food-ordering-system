@@ -1,6 +1,7 @@
 // Loads one saved order for the PDF summary.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { toOrderSummary, type OrderSummary } from "@/lib/order-summary";
+import { toOrderSummary, toPaymentProof, type OrderSummary, type PaymentProof } from "@/lib/order-summary";
+import { RECEIPT_BUCKET } from "./receipt-store";
 
 export class OrderSummaryLoadError extends Error {
   constructor() {
@@ -41,4 +42,25 @@ export async function getStaffOrderSummary(client: SupabaseClient, orderId: numb
   const summary = toOrderSummary(data);
   if (!summary) throw new OrderSummaryLoadError();
   return summary;
+}
+
+// Staff only: the storage rules let nobody else read receipts.
+// A deleted file is normal and gives "missing". Any other problem is an error, so staff
+// can try again instead of getting a PDF that wrongly says there is no receipt.
+export async function getStaffPaymentProof(client: SupabaseClient, orderId: number): Promise<PaymentProof> {
+  const { data: order, error } = await client
+    .from("orders")
+    .select("receipt_path")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (error) throw new OrderSummaryLoadError();
+  if (!order?.receipt_path) return { kind: "missing" };
+
+  const { data: file, error: fileError } = await client.storage.from(RECEIPT_BUCKET).download(order.receipt_path);
+  if (fileError) {
+    const { status, statusCode } = fileError as { status?: number; statusCode?: string };
+    if (status === 404 || statusCode === "404" || statusCode === "NoSuchKey") return { kind: "missing" };
+    throw new OrderSummaryLoadError();
+  }
+  return toPaymentProof(Buffer.from(await file.arrayBuffer()));
 }

@@ -18,6 +18,24 @@ export type OrderSummary = {
   totalSen: number;
 };
 
+// The customer's receipt, for the "Payment proof" page of the staff PDF.
+export type PaymentProof =
+  | { kind: "image"; format: "jpg" | "png"; data: Buffer }
+  // The customer uploaded a PDF receipt, which cannot be drawn inside this PDF.
+  | { kind: "pdf" }
+  // The file is there, but it is damaged or not a picture.
+  | { kind: "unreadable" }
+  // The file is no longer stored (receipt images may be deleted later to save space).
+  | { kind: "missing" };
+
+// Looks at the first bytes of the file, because a file name or type can be wrong.
+export function toPaymentProof(data: Buffer): PaymentProof {
+  if (data.subarray(0, 3).toString("hex") === "ffd8ff") return { kind: "image", format: "jpg", data };
+  if (data.subarray(0, 8).toString("hex") === "89504e470d0a1a0a") return { kind: "image", format: "png", data };
+  if (data.subarray(0, 5).toString("latin1") === "%PDF-") return { kind: "pdf" };
+  return { kind: "unreadable" };
+}
+
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 const isAmount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;
