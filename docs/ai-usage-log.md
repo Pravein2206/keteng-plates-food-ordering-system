@@ -757,7 +757,9 @@ changing the original US05 or US06 branches, applying migrations, or integrating
 - All 11 migrations ran in order in a temporary in-memory Postgres with a simplified stand-in for
   Supabase sign-in and storage. 37 checks on the new functions passed (permissions, conflicts, old
   prices kept, Malaysia midnight).
-- **Not tested yet:** the signed-in staff pages and saving against the real Supabase project.
+- Production build passed from a clean checkout. 20 checks passed against the running build with a fake
+  local database: PDFs, sign-in rules, sales pages, menu edits and checkout after a price change.
+- **Not tested yet:** the same steps against the real Supabase project, which needs the migrations.
 
 ### What we learned
 - A test that passes does not mean the screen looks right. Check the page as well.
