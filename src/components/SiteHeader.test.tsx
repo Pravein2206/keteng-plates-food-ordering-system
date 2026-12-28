@@ -33,11 +33,13 @@ describe("SiteHeader", () => {
     expect(screen.queryByRole("navigation", { name: "Staff navigation" })).toBeNull();
   });
 
-  test("staff pages show Orders, Kitchen and Sign out instead", () => {
+  test("staff pages show the staff links and Sign out instead", () => {
     renderHeaderAt("/staff/kitchen");
     const nav = screen.getByRole("navigation", { name: "Staff navigation" });
     expect(screen.getByRole("link", { name: "Orders" }).getAttribute("href")).toBe("/staff/orders");
     expect(screen.getByRole("link", { name: "Kitchen" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Sales" }).getAttribute("href")).toBe("/staff/sales");
+    expect(screen.getByRole("link", { name: "Menu" }).getAttribute("href")).toBe("/staff/menu");
     expect(screen.getByRole("button", { name: "Sign out" })).toBeDefined();
     expect(nav.textContent).not.toMatch(/Order now/);
     expect(screen.queryByRole("navigation", { name: "Primary navigation" })).toBeNull();

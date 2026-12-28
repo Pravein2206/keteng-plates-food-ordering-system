@@ -8,6 +8,8 @@ import { StaffLogoutButton } from "./StaffLogoutButton";
 const STAFF_LINKS = [
   { href: "/staff/orders", label: "Orders" },
   { href: "/staff/kitchen", label: "Kitchen" },
+  { href: "/staff/sales", label: "Sales" },
+  { href: "/staff/menu", label: "Menu" },
 ];
 
 export function StaffHeader({ pathname }: { pathname: string }) {
@@ -27,27 +29,31 @@ export function StaffHeader({ pathname }: { pathname: string }) {
           <span className="rounded-full bg-[#edf5ef] px-2 py-0.5 text-xs font-bold text-[#1d5b45]">Staff</span>
         </Link>
 
+        {/* Phones: logo and Sign out on the first row, the page links on the second. */}
         {isSignInPage ? null : (
-          <nav aria-label="Staff navigation" className="flex items-center gap-1">
-            {STAFF_LINKS.map((link) => {
-              const isActive = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex min-h-11 items-center rounded-full px-3 text-sm font-bold ${
-                    isActive ? "bg-surface-muted text-brand-green-dark" : "text-[#496257] hover:bg-[#f3efe7]"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-            <div className="ml-1">
-              <StaffLogoutButton />
-            </div>
-          </nav>
+          <>
+            <nav
+              aria-label="Staff navigation"
+              className="order-last -mx-3 flex w-full items-center sm:order-none sm:mr-0 sm:ml-auto sm:w-auto sm:gap-1"
+            >
+              {STAFF_LINKS.map((link) => {
+                const isActive = pathname === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`inline-flex min-h-11 items-center rounded-full px-3 text-sm font-bold ${
+                      isActive ? "bg-surface-muted text-brand-green-dark" : "text-[#496257] hover:bg-[#f3efe7]"
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+            </nav>
+            <StaffLogoutButton />
+          </>
         )}
       </div>
     </header>
