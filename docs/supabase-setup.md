@@ -259,7 +259,8 @@ stay outside the response. The QR payment and private receipt upload continue th
 
 1. `supabase/migrations/0010_order_reports.sql` adds two read-only functions: the customer's own
    order summary for the PDF, and sales totals for a month or year.
-2. `supabase/migrations/0011_menu_editing.sql` adds two staff-only functions: change one item's price,
+2. `supabase/migrations/0011_menu_editing.sql` adds a function that refuses an order when its total
+   is not the one the customer saw, and two staff-only functions: change one item's price,
    and change one item's availability. The menu tables stay read-only for everyone.
 
 They do not change any table or saved order. Until 0010 is run, the customer PDF and the Monthly and

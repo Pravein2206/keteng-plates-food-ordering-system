@@ -764,3 +764,34 @@ changing the original US05 or US06 branches, applying migrations, or integrating
 ### What we learned
 - A test that passes does not mean the screen looks right. Check the page as well.
 - Supabase returns at most 1,000 rows per request, so monthly totals are added up in the database.
+
+## 2026-12-28: Sprint 3 full check with example sales (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+### Task
+- Find out why the Monthly and Yearly sales pages fail, and test every business rule with example sales.
+
+### Prompt / approach
+- Read the error in the server log. Then ran the production build against a practice database: real
+  Postgres in memory, our 11 migrations and security rules, and about 53,000 made-up orders. The
+  Supabase sign-in, storage and web API were small stand-ins. The shop's data was not touched.
+
+### What the agent found and fixed
+- Monthly and Yearly fail because migration 0010 is not applied to Supabase yet. The page is correct.
+- If an order was saved but the reply was lost, and then the price changed, a retry said "prices have
+  changed". The price check now runs inside the database, together with saving the order.
+- "Ayam Cheesy" is both a set (M2) and an add-on (MY2). Best sellers, the PDF and the order cards now
+  show the menu code.
+- Large amounts broke the layout on phones: the total split over two lines, chart labels overlapped,
+  and the chart scale was twice as high as needed.
+
+### Verification
+- 461 automated tests, lint and type checks passed. 37 database checks passed.
+- 92 checks passed on the running site: sign-in, sales totals compared with separate database sums,
+  ordering rules, menu editing, receipts, delivery steps and PDFs.
+- Looked at the sales, menu, checkout and payment pages in a browser at phone size.
+- **Not tested yet:** the real Supabase project, which needs migrations 0010 and 0011.
+
+### What we learned
+- Small sample numbers hide layout problems. Test with realistic amounts.
