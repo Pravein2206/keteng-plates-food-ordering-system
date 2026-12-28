@@ -216,7 +216,7 @@ export function PaymentStep({
                 : "border-[#e6dfd3] bg-white text-[#143f31]"
         }`}
       >
-        <p className="text-sm font-semibold text-current">Order {order.reference}</p>
+        <p className="wrap-anywhere text-sm font-semibold text-current">Order {order.reference}</p>
         <h1 key={paymentStatus} className="state-enter mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
           {paymentStatus ? getPaymentTrackingLabel(paymentStatus) : "Order status"}
         </h1>

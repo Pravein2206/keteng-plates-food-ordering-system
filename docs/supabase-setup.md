@@ -275,10 +275,27 @@ The migration stops if the count is nonzero. Reconcile any existing numeric refe
 before proceeding. The counter increments in the order transaction and rolls back on
 failure. The existing unique constraint remains in force.
 
+## Simplified delivery tracking (Sprint 3)
+
+Migration `0013_simplified_delivery_tracking.sql` updates the transition rules from 0009.
+Coordinate the database and staff application rollout so both accept the new actions.
+Verified orders advance from `not_started` directly to `delivering` and then `delivered`.
+Only staff can request these updates. A duplicate or stale request returns a conflict
+and refreshes the staff queue. Payment verification and receipt review remain separate.
+
+The migration preserves original rows, timestamps and actors. The app shows `preparing`
+and `ready_for_delivery` as Awaiting dispatch, `out_for_delivery` as Delivering and
+`received_by_customer` as Delivered. Only a subsequent valid transition updates the
+last fulfillment timestamp and actor. Existing payment undo restrictions still apply.
+
 For local verification, install the `pg` client outside the app and make it available
 through `NODE_PATH`. Set `PGPORT` to a disposable loopback PostgreSQL cluster with
-`pgcrypto` and run `node --test supabase/dev/test-order-references.mjs` with Node 24.
-The suite uses synthetic data and creates and drops a test database.
+`pgcrypto` and run the following with Node 24. Each suite creates and drops a test
+database with synthetic orders and simulated Supabase auth and storage interfaces.
+
+```sh
+node --test supabase/dev/test-order-references.mjs supabase/dev/test-delivery-tracking.mjs
+```
 
 ## Good to know
 

@@ -14,10 +14,8 @@ function rpcClient(result: { data?: unknown; error?: { message: string } | null 
 
 describe("advanceOrderFulfillment", () => {
   test.each([
-    "preparing",
-    "ready_for_delivery",
-    "out_for_delivery",
-    "received_by_customer",
+    "delivering",
+    "delivered",
   ] as const)("persists the requested next stage: %s", async (nextStatus) => {
     const { client, rpc } = rpcClient({ data: nextStatus });
     await expect(advanceOrderFulfillment(client, 17, nextStatus)).resolves.toBe(nextStatus);
@@ -31,20 +29,25 @@ describe("advanceOrderFulfillment", () => {
     "reports rejected or stale transitions as conflicts: %s",
     async (message) => {
       const { client } = rpcClient({ error: { message } });
-      await expect(advanceOrderFulfillment(client, 17, "preparing")).rejects.toBeInstanceOf(
+      await expect(advanceOrderFulfillment(client, 17, "delivering")).rejects.toBeInstanceOf(
         FulfillmentTransitionConflictError,
       );
     },
   );
 
+  test("rejects a response that does not confirm the requested update", async () => {
+    const { client } = rpcClient({ data: "delivering" });
+    await expect(advanceOrderFulfillment(client, 17, "delivered")).rejects.toBeInstanceOf(FulfillmentUpdateError);
+  });
+
   test("surfaces database authorization and unexpected failures", async () => {
     const unauthorized = rpcClient({ error: { message: "Not allowed" } });
-    await expect(advanceOrderFulfillment(unauthorized.client, 17, "preparing")).rejects.toBeInstanceOf(
+    await expect(advanceOrderFulfillment(unauthorized.client, 17, "delivering")).rejects.toBeInstanceOf(
       FulfillmentAccessError,
     );
 
     const failure = rpcClient({ error: { message: "database unavailable" } });
-    await expect(advanceOrderFulfillment(failure.client, 17, "preparing")).rejects.toBeInstanceOf(
+    await expect(advanceOrderFulfillment(failure.client, 17, "delivering")).rejects.toBeInstanceOf(
       FulfillmentUpdateError,
     );
   });

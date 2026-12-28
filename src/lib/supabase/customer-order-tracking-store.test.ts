@@ -51,6 +51,24 @@ describe("getCustomerOrderTracking", () => {
     );
   });
 
+  test.each(["delivering", "delivered", "ready_for_delivery", "out_for_delivery", "received_by_customer"])(
+    "accepts stored status %s for a sequential reference",
+    async (status) => {
+      const { client } = fakeClient({
+        data: [{
+          payment_status: "verified",
+          fulfillment_status: status,
+          rejection_reason: null,
+          rejection_note: null,
+          can_upload_receipt: false,
+        }],
+      });
+      await expect(getCustomerOrderTracking(client, "0001", customerAccessToken)).resolves.toMatchObject({
+        fulfillmentStatus: status,
+      });
+    },
+  );
+
   test("returns no data for a token that does not match an order", async () => {
     const { client, rpc } = fakeClient({ data: [] });
     await expect(getCustomerOrderTracking(client, reference, customerAccessToken)).resolves.toBeNull();

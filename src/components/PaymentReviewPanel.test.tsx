@@ -159,14 +159,13 @@ describe("PaymentReviewPanel", () => {
     expect(screen.queryByRole("button", { name: /WhatsApp|Message again/ })).toBeNull();
   });
 
-  test("does not offer payment undo after preparation has started", () => {
-    render(
-      <PaymentReviewPanel
-        order={{ ...base, paymentStatus: "verified", fulfillmentStatus: "preparing" }}
-      />,
-    );
-    expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
-  });
+  test.each(["preparing", "ready_for_delivery", "out_for_delivery", "received_by_customer", "delivering", "delivered"] as const)(
+    "blocks payment undo once the stored fulfillment state is %s",
+    (fulfillmentStatus) => {
+      render(<PaymentReviewPanel order={{ ...base, paymentStatus: "verified", fulfillmentStatus }} />);
+      expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
+    },
+  );
 
   test("without a usable phone number, rejecting does not open WhatsApp", async () => {
     render(<PaymentReviewPanel order={{ ...base, phoneNumber: "unknown" }} />);

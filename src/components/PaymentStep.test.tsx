@@ -245,6 +245,34 @@ describe("PaymentStep", () => {
     expect(screen.getByText(/A staff member has checked and verified/)).toBeDefined();
   });
 
+  test.each(["KP-TEST-2345-ABCD", "0001"])("refreshes %s from payment through delivery", async (reference) => {
+    const verified = {
+      paymentStatus: "verified",
+      rejectionReason: null,
+      rejectionNote: null,
+      canUploadReceipt: false,
+    };
+    getCustomerOrderTracking
+      .mockResolvedValueOnce({ ...verified, fulfillmentStatus: "not_started" })
+      .mockResolvedValueOnce({ ...verified, fulfillmentStatus: "delivering" })
+      .mockResolvedValueOnce({ ...verified, fulfillmentStatus: "delivered" });
+    render(<PaymentStep order={{ ...order, reference }} savedOnPhone />);
+
+    expect((await screen.findByRole("listitem", { current: "step" })).textContent).toContain("Payment Confirmed");
+    for (const stage of ["Delivering", "Delivered"]) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Refresh order status" }));
+      });
+      expect(screen.getByRole("listitem", { current: "step" }).textContent).toContain(stage);
+    }
+    expect(screen.getByText("Completed")).toBeDefined();
+    expect(screen.getByText(/Thanks for ordering/)).toBeDefined();
+    expect(getCustomerOrderTracking).toHaveBeenCalledTimes(3);
+    for (const call of getCustomerOrderTracking.mock.calls) {
+      expect(call.slice(1)).toEqual([reference, order.customerAccessToken]);
+    }
+  });
+
   test("keeps corrected receipt upload available when only payment status can be confirmed", async () => {
     getCustomerOrderTracking.mockResolvedValueOnce({
       paymentStatus: "rejected",
@@ -305,7 +333,7 @@ describe("PaymentStep", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Refresh order status" }));
     });
-    expect((await screen.findByRole("listitem", { current: "step" })).textContent).toContain("Preparing");
+    expect((await screen.findByRole("listitem", { current: "step" })).textContent).toContain("Payment Confirmed");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -321,7 +349,7 @@ describe("PaymentStep", () => {
       .mockResolvedValueOnce(null);
     render(<PaymentStep order={order} savedOnPhone />);
 
-    expect((await screen.findByRole("listitem", { current: "step" })).textContent).toContain("Out for Delivery");
+    expect((await screen.findByRole("listitem", { current: "step" })).textContent).toContain("Delivering");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Refresh order status" }));
     });
@@ -355,7 +383,7 @@ describe("PaymentStep", () => {
       fireEvent.click(screen.getByRole("button", { name: "Upload receipt" }));
     });
 
-    expect((await screen.findByRole("listitem", { current: "step" })).textContent).toContain("Ready for Delivery");
+    expect((await screen.findByRole("listitem", { current: "step" })).textContent).toContain("Payment Confirmed");
     expect(loadSavedOrder(localStorage)).toMatchObject({ paymentStatus: "verified", paymentReference: null });
   });
 });

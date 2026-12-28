@@ -1,4 +1,4 @@
-import { isFulfillmentStatus } from "@/lib/order-tracking";
+import { isDeliveryUpdate } from "@/lib/order-tracking";
 import { isStaffUser, parseOrderId } from "@/lib/staff-orders";
 import { SupabaseConfigError } from "@/lib/supabase/env";
 import {
@@ -31,7 +31,7 @@ export async function POST(
     return Response.json({ error: "Invalid progress update." }, { status: 400, headers: noStore });
   }
   const nextStatus = isRecord(body) ? body.nextStatus : null;
-  if (!isFulfillmentStatus(nextStatus) || nextStatus === "not_started") {
+  if (!isDeliveryUpdate(nextStatus)) {
     return Response.json({ error: "Choose a valid next progress stage." }, { status: 400, headers: noStore });
   }
 

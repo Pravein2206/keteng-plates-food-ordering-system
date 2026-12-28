@@ -6,25 +6,35 @@ export const FULFILLMENT_STATUSES = [
   "ready_for_delivery",
   "out_for_delivery",
   "received_by_customer",
+  "delivering",
+  "delivered",
 ] as const;
 
 export type FulfillmentStatus = (typeof FULFILLMENT_STATUSES)[number];
+export type DeliveryUpdate = "delivering" | "delivered";
 
-export const FULFILLMENT_STATUS_LABELS: Record<FulfillmentStatus, string> = {
-  not_started: "Not started",
-  preparing: "Preparing",
-  ready_for_delivery: "Ready for Delivery",
-  out_for_delivery: "Out for Delivery",
-  received_by_customer: "Received by Customer",
+// Historical rows retain their original status. Only the displayed progress is normalized.
+const DELIVERY_STAGE: Record<FulfillmentStatus, "awaiting_dispatch" | DeliveryUpdate> = {
+  not_started: "awaiting_dispatch",
+  preparing: "awaiting_dispatch",
+  ready_for_delivery: "awaiting_dispatch",
+  out_for_delivery: "delivering",
+  received_by_customer: "delivered",
+  delivering: "delivering",
+  delivered: "delivered",
+};
+
+const DELIVERY_LABELS = {
+  awaiting_dispatch: "Awaiting dispatch",
+  delivering: "Delivering",
+  delivered: "Delivered",
 };
 
 export const CUSTOMER_PROGRESS_STAGES = [
   { id: "waiting_for_payment", label: "Waiting for Payment" },
   { id: "payment_confirmed", label: "Payment Confirmed" },
-  { id: "preparing", label: "Preparing" },
-  { id: "ready_for_delivery", label: "Ready for Delivery" },
-  { id: "out_for_delivery", label: "Out for Delivery" },
-  { id: "received_by_customer", label: "Received by Customer" },
+  { id: "delivering", label: DELIVERY_LABELS.delivering },
+  { id: "delivered", label: DELIVERY_LABELS.delivered },
 ] as const;
 
 export type CustomerProgressStage = (typeof CUSTOMER_PROGRESS_STAGES)[number]["id"];
@@ -36,15 +46,12 @@ const PAYMENT_TRACKING_LABELS: Record<PaymentStatus, string> = {
   rejected: "Payment Rejected",
 };
 
-const NEXT_FULFILLMENT_STATUS: Partial<Record<FulfillmentStatus, FulfillmentStatus>> = {
-  not_started: "preparing",
-  preparing: "ready_for_delivery",
-  ready_for_delivery: "out_for_delivery",
-  out_for_delivery: "received_by_customer",
-};
-
 export function isFulfillmentStatus(value: unknown): value is FulfillmentStatus {
   return typeof value === "string" && (FULFILLMENT_STATUSES as readonly string[]).includes(value);
+}
+
+export function isDeliveryUpdate(value: unknown): value is DeliveryUpdate {
+  return value === "delivering" || value === "delivered";
 }
 
 export function getPaymentTrackingLabel(status: PaymentStatus): string {
@@ -52,11 +59,18 @@ export function getPaymentTrackingLabel(status: PaymentStatus): string {
 }
 
 export function getFulfillmentStatusLabel(status: FulfillmentStatus): string {
-  return FULFILLMENT_STATUS_LABELS[status];
+  return DELIVERY_LABELS[DELIVERY_STAGE[status]];
 }
 
-export function getNextFulfillmentStatus(status: FulfillmentStatus): FulfillmentStatus | null {
-  return NEXT_FULFILLMENT_STATUS[status] ?? null;
+export function getNextFulfillmentStatus(status: FulfillmentStatus): DeliveryUpdate | null {
+  switch (DELIVERY_STAGE[status]) {
+    case "awaiting_dispatch":
+      return "delivering";
+    case "delivering":
+      return "delivered";
+    case "delivered":
+      return null;
+  }
 }
 
 export function getCustomerProgressStage(
@@ -64,6 +78,6 @@ export function getCustomerProgressStage(
   fulfillmentStatus: FulfillmentStatus,
 ): CustomerProgressStage {
   if (paymentStatus !== "verified") return "waiting_for_payment";
-  if (fulfillmentStatus === "not_started") return "payment_confirmed";
-  return fulfillmentStatus;
+  const stage = DELIVERY_STAGE[fulfillmentStatus];
+  return stage === "awaiting_dispatch" ? "payment_confirmed" : stage;
 }

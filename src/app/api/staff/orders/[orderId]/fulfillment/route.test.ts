@@ -26,9 +26,11 @@ beforeEach(() => {
 
 describe("POST /api/staff/orders/:orderId/fulfillment", () => {
   test("rejects invalid order ids and statuses before calling the database", async () => {
-    expect((await post("0", { nextStatus: "preparing" })).status).toBe(404);
+    expect((await post("0", { nextStatus: "delivering" })).status).toBe(404);
     asStaff();
-    expect((await post("12", { nextStatus: "not_started" })).status).toBe(400);
+    for (const nextStatus of ["not_started", "preparing", "ready_for_delivery", "out_for_delivery", "received_by_customer", "", null]) {
+      expect((await post("12", { nextStatus })).status).toBe(400);
+    }
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -37,19 +39,19 @@ describe("POST /api/staff/orders/:orderId/fulfillment", () => {
     { data: { user: { id: "customer", app_metadata: {}, user_metadata: { role: "staff" } } }, error: null },
   ])("rejects non-staff callers", async (authResult) => {
     getUser.mockResolvedValue(authResult);
-    expect((await post("12", { nextStatus: "preparing" })).status).toBe(401);
+    expect((await post("12", { nextStatus: "delivering" })).status).toBe(401);
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  test("allows an authorized staff request through the route to the database RPC", async () => {
+  test.each(["delivering", "delivered"])("allows staff to request %s via the database RPC", async (nextStatus) => {
     asStaff();
-    rpc.mockResolvedValue({ data: "preparing", error: null });
-    const response = await post("12", { nextStatus: "preparing" });
+    rpc.mockResolvedValue({ data: nextStatus, error: null });
+    const response = await post("12", { nextStatus });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ fulfillmentStatus: "preparing" });
+    expect(await response.json()).toEqual({ fulfillmentStatus: nextStatus });
     expect(rpc).toHaveBeenCalledWith("advance_order_fulfillment", {
       p_order_id: 12,
-      p_next_status: "preparing",
+      p_next_status: nextStatus,
     });
   });
 
@@ -58,7 +60,7 @@ describe("POST /api/staff/orders/:orderId/fulfillment", () => {
     async (message) => {
       asStaff();
       rpc.mockResolvedValue({ data: null, error: { message } });
-      expect((await post("12", { nextStatus: "preparing" })).status).toBe(409);
+      expect((await post("12", { nextStatus: "delivering" })).status).toBe(409);
     },
   );
 });
