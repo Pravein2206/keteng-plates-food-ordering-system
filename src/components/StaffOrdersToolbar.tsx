@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import type { PaymentStatus } from "@/lib/payment-receipt";
 import { staffOrdersHref } from "@/lib/staff-orders-href";
+import { StaffDayPicker } from "./StaffDayPicker";
 
 export const ORDERS_CHECK_MS = 60_000;
 
@@ -82,22 +83,9 @@ export function StaffOrdersToolbar({
   return (
     <>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <label htmlFor="orders-date" className="block text-sm font-semibold text-[#143f31]">
-            Day
-          </label>
-          <input
-            id="orders-date"
-            type="date"
-            value={date}
-            max={today}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (next && next <= today) router.push(staffOrdersHref(next, today, status));
-            }}
-            className="mt-1 min-h-11 rounded-xl border border-[#d8d0c3] bg-white px-3 text-base text-[#143f31]"
-          />
-        </div>
+        <StaffDayPicker id="orders-date" date={date} today={today}
+          onChange={(next) => router.push(staffOrdersHref(next, today, status))}
+        />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-muted">
           <p role="status">{isRefreshing ? "Refreshing…" : `Last updated ${formatTime(loadedAt)}`}</p>
           <button

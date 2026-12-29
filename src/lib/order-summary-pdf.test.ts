@@ -75,6 +75,17 @@ describe("toOrderSummary", () => {
 });
 
 describe("renderOrderSummaryPdf", () => {
+  test.each(["0001", "10000", "KP-0123456789ABCDEF0123456789ABCDEF"])(
+    "preserves %s as searchable text and keeps the payment reference separate",
+    async (reference) => {
+      const order = toOrderSummary({ ...row, reference })!;
+      const text = readPdf(await renderOrderSummaryPdf(order)).text.replaceAll("\n", "");
+      expect(text).toContain(reference);
+      expect(text).toContain("TESTBANK1");
+      expect(orderSummaryFileName(reference)).toBe(`keteng-plates-${reference}.pdf`);
+    },
+  );
+
   test("has searchable reference, Malaysia date, details, items, fee and total", async () => {
     const pdf = await renderOrderSummaryPdf(summary());
     // One line of the PDF can be stored in several pieces, so join them before searching.

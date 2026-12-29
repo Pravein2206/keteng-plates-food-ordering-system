@@ -1,6 +1,7 @@
 // The one order summary used for both the customer and the staff PDF.
 // Every amount comes from the saved order, so later menu price changes do not affect it.
 import { isPaymentStatus, type PaymentStatus } from "./payment-receipt";
+import { isOrderReference } from "./order-reference";
 
 export type OrderSummary = {
   reference: string;
@@ -47,7 +48,7 @@ export function toOrderSummary(value: unknown): OrderSummary | null {
   if (typeof value !== "object" || value === null) return null;
   const row = value as Record<string, unknown>;
   if (
-    !isText(row.reference) ||
+    !isOrderReference(row.reference) ||
     !isText(row.created_at) ||
     Number.isNaN(Date.parse(row.created_at)) ||
     !isText(row.customer_full_name) ||

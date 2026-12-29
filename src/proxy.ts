@@ -26,6 +26,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Refreshes the staff session cookie on staff pages and staff API routes.
-  matcher: ["/staff/:path*", "/api/staff/:path*"],
+  // Refresh team sessions before protected pages and API routes validate the user.
+  matcher: ["/staff/:path*", "/api/staff/:path*", "/rider/:path*", "/api/rider/:path*"],
 };

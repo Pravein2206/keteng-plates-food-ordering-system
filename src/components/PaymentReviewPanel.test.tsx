@@ -59,6 +59,14 @@ describe("PaymentReviewPanel", () => {
     expect(screen.getByRole("button", { name: "Reject" })).toBeDefined();
   });
 
+  test("keeps the sequential order reference separate from the bank reference and internal ID", async () => {
+    render(<PaymentReviewPanel order={{ ...base, reference: "0001" }} />);
+    expect(screen.getByRole("region", { name: "Payment for 0001" })).toBeDefined();
+    expect(screen.getByText("BANK1234")).toBeDefined();
+    await click("Verify payment");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/staff/orders/7/payment-review");
+  });
+
   test("Verify sends the verify action and refreshes the queue", async () => {
     render(<PaymentReviewPanel order={base} />);
     await click("Verify payment");
@@ -152,14 +160,13 @@ describe("PaymentReviewPanel", () => {
     expect(screen.queryByRole("button", { name: /WhatsApp|Message again/ })).toBeNull();
   });
 
-  test("does not offer payment undo after preparation has started", () => {
-    render(
-      <PaymentReviewPanel
-        order={{ ...base, paymentStatus: "verified", fulfillmentStatus: "preparing" }}
-      />,
-    );
-    expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
-  });
+  test.each(["preparing", "ready_for_delivery", "out_for_delivery", "received_by_customer", "delivering", "delivered"] as const)(
+    "blocks payment undo once the stored fulfillment state is %s",
+    (fulfillmentStatus) => {
+      render(<PaymentReviewPanel order={{ ...base, paymentStatus: "verified", fulfillmentStatus }} />);
+      expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
+    },
+  );
 
   test("without a usable phone number, rejecting does not open WhatsApp", async () => {
     render(<PaymentReviewPanel order={{ ...base, phoneNumber: "unknown" }} />);

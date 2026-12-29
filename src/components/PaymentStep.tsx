@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getCustomerOrderTracking, type CustomerOrderTracking } from "@/lib/supabase/customer-order-tracking-store";
 import { ReceiptUploadError, uploadPaymentReceipt } from "@/lib/supabase/receipt-store";
 import { OrderPdfButton } from "./OrderPdfButton";
+import { saveOrderSummaryImage } from "@/lib/order-summary-image";
 import { OrderReferenceCard } from "./OrderReferenceCard";
 import { OrderTrackingTimeline } from "./OrderTrackingTimeline";
 
@@ -41,6 +42,7 @@ export function PaymentStep({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [uploadError, setUploadError] = useState("");
   const [isUploading, setIsUploading] = useState(false);
+  const [imageMessage, setImageMessage] = useState("");
   // The file reached storage but was not attached yet; a retry reuses it.
   const [uploadedReceipt, setUploadedReceipt] = useState<{ path: string; uploadGrantId: string } | null>(null);
   const [tracking, setTracking] = useState<TrackingState>(
@@ -182,6 +184,21 @@ export function PaymentStep({
     }
   };
 
+  async function saveImage() {
+    if (!confirmed) return;
+    setImageMessage("");
+    try {
+      const result = await saveOrderSummaryImage({
+        ...order,
+        paymentStatus: confirmed.paymentStatus,
+        paymentReference: savedPaymentReference,
+      });
+      setImageMessage(result === "cancelled" ? "Image save cancelled." : "Order image saved.");
+    } catch {
+      setImageMessage("Could not save the order image. Please try again.");
+    }
+  }
+
   const paymentStatus = confirmed?.paymentStatus;
   const canShowUploadForm = confirmed?.canUploadReceipt === true;
 
@@ -199,7 +216,7 @@ export function PaymentStep({
                 : "border-[#e6dfd3] bg-white text-[#143f31]"
         }`}
       >
-        <p className="text-sm font-semibold text-current">Order {order.reference}</p>
+        <p className="wrap-anywhere text-sm font-semibold text-current">Order {order.reference}</p>
         <h1 key={paymentStatus} className="state-enter mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
           {paymentStatus ? getPaymentTrackingLabel(paymentStatus) : "Order status"}
         </h1>
@@ -401,6 +418,16 @@ export function PaymentStep({
             customerAccessToken={order.customerAccessToken}
             className="touch-feedback min-h-12 w-full rounded-xl bg-brand-green px-5 font-bold text-white hover:bg-brand-green-dark disabled:cursor-wait disabled:opacity-60"
           />
+        ) : null}
+
+        {paymentStatus && paymentStatus !== "awaiting_receipt" ? (
+          <div>
+            <button type="button" onClick={saveImage}
+              className="touch-feedback min-h-12 w-full rounded-xl border border-brand-green px-5 font-bold text-brand-green hover:bg-surface-muted">
+              Save order details as image
+            </button>
+            {imageMessage ? <p role="status" className="mt-2 text-sm text-text-muted">{imageMessage}</p> : null}
+          </div>
         ) : null}
 
         <section className="rounded-3xl border border-[#e6dfd3] bg-white p-5 text-sm sm:p-6">

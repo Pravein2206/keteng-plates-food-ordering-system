@@ -2,6 +2,7 @@ import { validateDeliveryDetails } from "@/lib/delivery-details";
 import type { DeliveryBatchConfig } from "@/lib/delivery-batches";
 import type { CheckoutData } from "@/types/checkout";
 import { isCustomerAccessToken } from "./customer-access";
+import { isOrderReference } from "./order-reference";
 import type { CartLine } from "./cart";
 
 export type PersistedOrder = {
@@ -128,7 +129,7 @@ export async function submitOrder(
   }
   const order = parseCheckoutData(value, now, batches);
   const result = await store.submit(idempotencyKey, customerAccessToken, order);
-  if (!result.reference || !Number.isSafeInteger(result.totalSen) || result.totalSen < 1) {
+  if (!isOrderReference(result.reference) || !Number.isSafeInteger(result.totalSen) || result.totalSen < 1) {
     throw new OrderPersistenceError();
   }
   return result;

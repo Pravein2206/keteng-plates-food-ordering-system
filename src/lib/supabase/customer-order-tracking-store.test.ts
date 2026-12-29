@@ -17,7 +17,7 @@ function fakeClient(response: { data?: unknown; error?: { code?: string; message
 }
 
 describe("getCustomerOrderTracking", () => {
-  test("sends the reference and raw capability only as RPC arguments and returns a minimal status DTO", async () => {
+  test.each(["KP-TEST-2345-ABCD", "0001", "10000"])("sends the reference and raw capability only as RPC arguments and returns a minimal status DTO for %s", async (reference) => {
     const { client, rpc } = fakeClient({
       data: [
         {
@@ -51,6 +51,24 @@ describe("getCustomerOrderTracking", () => {
     );
   });
 
+  test.each(["delivering", "delivered", "ready_for_delivery", "out_for_delivery", "received_by_customer"])(
+    "accepts stored status %s for a sequential reference",
+    async (status) => {
+      const { client } = fakeClient({
+        data: [{
+          payment_status: "verified",
+          fulfillment_status: status,
+          rejection_reason: null,
+          rejection_note: null,
+          can_upload_receipt: false,
+        }],
+      });
+      await expect(getCustomerOrderTracking(client, "0001", customerAccessToken)).resolves.toMatchObject({
+        fulfillmentStatus: status,
+      });
+    },
+  );
+
   test("returns no data for a token that does not match an order", async () => {
     const { client, rpc } = fakeClient({ data: [] });
     await expect(getCustomerOrderTracking(client, reference, customerAccessToken)).resolves.toBeNull();
@@ -74,6 +92,14 @@ describe("getCustomerOrderTracking", () => {
       p_order_reference: reference,
       p_customer_access_token: customerAccessToken,
     });
+  });
+
+  test("rejects partial references before making a database request", async () => {
+    const { client, rpc } = fakeClient({});
+    await expect(getCustomerOrderTracking(client, "001", customerAccessToken)).rejects.toBeInstanceOf(
+      CustomerOrderTrackingError,
+    );
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   test("rejects malformed tokens before making a database request", async () => {

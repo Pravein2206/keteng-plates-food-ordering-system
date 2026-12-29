@@ -34,13 +34,20 @@ function renderDay(rows: SalesOrderRow[]) {
 }
 
 describe("SalesDashboard", () => {
+  test.each(["delivering", "delivered", "received_by_customer"] as const)("shows delivery progress for %s", status => {
+    renderDay([{ ...base, reference: "0001", fulfillment_status: status }]);
+    const list = screen.getByRole("region", { name: "Orders (1)" });
+    expect(within(list).getByText("0001")).toBeDefined();
+    expect(list.textContent).toContain(status === "delivering" ? "Delivering" : "Delivered");
+  });
+
   test("shows the day's sales and says which orders do not count", () => {
     renderDay(orders);
     expect(screen.getByText("Total sales").nextElementSibling?.textContent).toBe("RM17.00");
     expect(screen.getByText("Includes RM2.00 delivery")).toBeDefined();
     const list = screen.getByRole("region", { name: "Orders (2)" });
     expect(within(list).getAllByText("Not counted in sales")).toHaveLength(1);
-    expect(within(list).getByText(/12:30.*Lunch 1.*Out for Delivery/i)).toBeDefined();
+    expect(within(list).getByText(/12:30.*Lunch 1.*Delivering/i)).toBeDefined();
     expect(screen.getByRole("link", { name: "Check payments" }).getAttribute("href")).toBe(
       "/staff/orders?date=2026-12-28&status=pending_review",
     );
