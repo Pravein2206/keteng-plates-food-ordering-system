@@ -50,7 +50,8 @@ describe("PaymentReviewPanel", () => {
 
   test("shows the receipt link and payment reference for review", () => {
     render(<PaymentReviewPanel order={base} />);
-    expect(screen.getByText("Needs review")).toBeDefined();
+    // Only for screen readers: the visible pill looked like a button that did nothing.
+    expect(screen.getByText("Needs review").closest(".sr-only")).not.toBeNull();
     expect(screen.getByRole("link", { name: "View receipt" }).getAttribute("href")).toBe(
       "/api/staff/orders/7/receipt",
     );

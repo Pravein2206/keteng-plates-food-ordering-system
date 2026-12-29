@@ -1,13 +1,12 @@
 "use client";
 
 // After ordering: pay, then upload the receipt and payment reference ID (US05).
-// Once the receipt is received, offer "Save order details".
+// The order summary can be downloaded as a PDF at any point.
 import Link from "next/link";
 import Image from "next/image";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getBrowserStorage } from "@/lib/cart-storage";
 import { formatRinggit } from "@/lib/money";
-import { saveOrderSummaryImage, type SaveResult } from "@/lib/order-summary-image";
 import { checkPaymentReference, describeRejection } from "@/lib/payment-receipt";
 import { getPaymentTrackingLabel } from "@/lib/order-tracking";
 import { loadSavedOrder, saveOrder, type SavedOrder } from "@/lib/pending-order";
@@ -15,18 +14,12 @@ import { prepareReceipt } from "@/lib/receipt-image";
 import { createClient } from "@/lib/supabase/client";
 import { getCustomerOrderTracking, type CustomerOrderTracking } from "@/lib/supabase/customer-order-tracking-store";
 import { ReceiptUploadError, uploadPaymentReceipt } from "@/lib/supabase/receipt-store";
+import { OrderPdfButton } from "./OrderPdfButton";
 import { OrderReferenceCard } from "./OrderReferenceCard";
 import { OrderTrackingTimeline } from "./OrderTrackingTimeline";
 
 const inputClass =
   "mt-2 min-h-12 w-full rounded-xl border border-border bg-[#fffdf9] px-4 text-base text-foreground outline-none placeholder:text-[#68786e] focus:border-brand-green focus:ring-4 focus:ring-brand-green/15 aria-invalid:border-brand-rust aria-invalid:focus:ring-brand-rust/15";
-
-const saveMessages: Record<SaveResult, string> = {
-  shared: "Order details ready. Choose “Save Image” to keep them in your photos.",
-  downloaded: "Order details saved to your downloads.",
-  cancelled: "Not saved. Please copy your reference or take a screenshot of this page.",
-  failed: "Could not save the picture. Please copy your reference or take a screenshot of this page.",
-};
 
 type FieldErrors = { file?: string; paymentReference?: string };
 
@@ -50,7 +43,6 @@ export function PaymentStep({
   const [isUploading, setIsUploading] = useState(false);
   // The file reached storage but was not attached yet; a retry reuses it.
   const [uploadedReceipt, setUploadedReceipt] = useState<{ path: string; uploadGrantId: string } | null>(null);
-  const [saveResult, setSaveResult] = useState<SaveResult | null>(null);
   const [tracking, setTracking] = useState<TrackingState>(
     order.customerAccessToken
       ? { kind: "loading" }
@@ -188,15 +180,6 @@ export function PaymentStep({
     } finally {
       setIsUploading(false);
     }
-  };
-
-  const handleSave = async () => {
-    if (!confirmed) return;
-    setSaveResult(await saveOrderSummaryImage({
-      ...order,
-      paymentReference: savedPaymentReference,
-      paymentStatus: confirmed.paymentStatus,
-    }));
   };
 
   const paymentStatus = confirmed?.paymentStatus;
@@ -412,27 +395,12 @@ export function PaymentStep({
           </p>
         ) : null}
 
-        {paymentStatus && paymentStatus !== "awaiting_receipt" ? (
-          <div className="flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={handleSave}
-              className="touch-feedback min-h-12 rounded-xl bg-brand-green px-5 font-bold text-white hover:bg-brand-green-dark"
-            >
-              Save order details
-            </button>
-            {saveResult ? (
-              <p
-                role={saveResult === "cancelled" || saveResult === "failed" ? "alert" : "status"}
-                className="state-enter rounded-xl border border-[#f1d0a6] bg-[#fff8e9] p-3 text-sm text-[#875a16]"
-              >
-                {saveMessages[saveResult]}
-                {saveResult === "cancelled" || saveResult === "failed"
-                  ? ` Your reference is ${order.reference}.`
-                  : ""}
-              </p>
-            ) : null}
-          </div>
+        {order.customerAccessToken ? (
+          <OrderPdfButton
+            reference={order.reference}
+            customerAccessToken={order.customerAccessToken}
+            className="touch-feedback min-h-12 w-full rounded-xl bg-brand-green px-5 font-bold text-white hover:bg-brand-green-dark disabled:cursor-wait disabled:opacity-60"
+          />
         ) : null}
 
         <section className="rounded-3xl border border-[#e6dfd3] bg-white p-5 text-sm sm:p-6">
@@ -445,8 +413,8 @@ export function PaymentStep({
             </p>
           ) : null}
           <ul className="mt-2 flex flex-col gap-1">
-            {order.items.map((item) => (
-              <li key={item.name} className="flex justify-between gap-3">
+            {order.items.map((item, index) => (
+              <li key={index} className="flex justify-between gap-3">
                 <span>
                   {item.name} × {item.quantity}
                 </span>

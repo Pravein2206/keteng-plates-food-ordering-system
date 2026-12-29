@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { OrderPdfButton } from "@/components/OrderPdfButton";
 import { PaymentReviewPanel } from "@/components/PaymentReviewPanel";
 import { OrderFulfillmentPanel } from "@/components/OrderFulfillmentPanel";
 import { StaffOrdersToolbar } from "@/components/StaffOrdersToolbar";
@@ -129,7 +130,7 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                       className="flex justify-between gap-3 py-1"
                     >
                       <span>
-                        {item.item_name} × {item.quantity}
+                        {item.item_code} {item.item_name} × {item.quantity}
                       </span>
                       <span className="shrink-0 tabular-nums">
                         {formatRinggit(item.line_total_sen)}
@@ -137,6 +138,13 @@ export default async function StaffOrdersPage({ searchParams }: PageProps<"/staf
                     </li>
                   ))}
                 </ul>
+                <div className="mt-3">
+                  <OrderPdfButton
+                    orderId={order.id}
+                    reference={order.reference}
+                    className="touch-feedback min-h-11 rounded-xl border border-border bg-white px-4 text-sm font-semibold text-brand-green hover:bg-surface-muted disabled:cursor-wait disabled:opacity-60"
+                  />
+                </div>
                 <div className="mt-4 grid items-start gap-3 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
                   <PaymentReviewPanel
                     order={{

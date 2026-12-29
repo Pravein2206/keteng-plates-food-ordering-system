@@ -4,7 +4,9 @@ import { createSupabaseOrderStore } from "@/lib/supabase/order-store";
 import {
   isIdempotencyKey,
   OrderIdempotencyConflictError,
+  OrderItemUnavailableError,
   OrderPersistenceError,
+  OrderPriceChangedError,
   OrderSubmissionValidationError,
   submitOrder,
 } from "@/lib/order-submission";
@@ -34,6 +36,14 @@ export async function POST(request: Request) {
   if (!isCustomerAccessToken(customerAccessToken)) {
     return Response.json({ error: "A valid customer access token is required." }, { status: 400, headers: noStore });
   }
+  // The total the customer saw. The database compares it with the real one; it is never saved.
+  const expectedTotalSen = requestBody?.expectedTotalSen;
+  if (
+    expectedTotalSen !== undefined &&
+    (typeof expectedTotalSen !== "number" || !Number.isSafeInteger(expectedTotalSen))
+  ) {
+    return Response.json({ error: "Your cart or delivery details are invalid." }, { status: 400, headers: noStore });
+  }
   const orderBody = requestBody
     ? { items: requestBody.items, delivery: requestBody.delivery }
     : body;
@@ -42,11 +52,12 @@ export async function POST(request: Request) {
     const client = await createClient();
     const now = new Date();
     const batches = await getDeliveryBatches(client);
+    const store = createSupabaseOrderStore(client, expectedTotalSen);
     const result = await submitOrder(
       orderBody,
       idempotencyKey,
       customerAccessToken,
-      createSupabaseOrderStore(client),
+      store,
       now,
       batches,
     );
@@ -54,6 +65,12 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof OrderSubmissionValidationError) {
       return Response.json({ error: error.message }, { status: 400, headers: noStore });
+    }
+    if (error instanceof OrderPriceChangedError || error instanceof OrderItemUnavailableError) {
+      return Response.json(
+        { error: error.message, code: "menu_changed" },
+        { status: 409, headers: noStore },
+      );
     }
     if (error instanceof OrderIdempotencyConflictError) {
       return Response.json(

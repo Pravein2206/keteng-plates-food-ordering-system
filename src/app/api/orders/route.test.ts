@@ -25,14 +25,14 @@ const checkout = {
   },
 };
 
-function request(accessToken?: string) {
+function request(accessToken?: string, extra: object = {}) {
   return new Request("http://localhost/api/orders", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Idempotency-Key": idempotencyKey,
     },
-    body: JSON.stringify({ ...checkout, ...(accessToken ? { customerAccessToken: accessToken } : {}) }),
+    body: JSON.stringify({ ...checkout, ...(accessToken ? { customerAccessToken: accessToken } : {}), ...extra }),
   });
 }
 
@@ -42,6 +42,39 @@ beforeEach(() => {
 });
 
 describe("POST /api/orders", () => {
+  test("asks the customer to check the new total when the price changed after checkout opened", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "Order total changed" } });
+    const response = await POST(request(customerAccessToken, { expectedTotalSen: 1700 }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "menu_changed", error: expect.stringContaining("prices have changed") });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(
+      "submit_order_with_expected_total",
+      expect.objectContaining({ p_expected_total_sen: 1700 }),
+    );
+  });
+
+  test("still takes orders when migration 0011 is not applied yet", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "Could not find the function" } });
+    rpc.mockResolvedValueOnce({
+      data: [{ outcome: "created", order_reference: "KP-TEST-2345-ABCD", total_sen: 1700 }],
+      error: null,
+    });
+    expect((await POST(request(customerAccessToken, { expectedTotalSen: 1700 }))).status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith("submit_order_with_customer_access_token", expect.anything());
+  });
+
+  test("rejects an expected total that is not a whole number", async () => {
+    expect((await POST(request(customerAccessToken, { expectedTotalSen: "1700" }))).status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  test("says an item sold out instead of asking the customer to retry", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "An order item is missing or unavailable" } });
+    const response = await POST(request(customerAccessToken, { expectedTotalSen: 1700 }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "menu_changed", error: expect.stringContaining("sold out") });
+  });
+
   test("requires a raw customer access token before creating an order", async () => {
     const response = await POST(request());
     expect(response.status).toBe(400);

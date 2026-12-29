@@ -32,6 +32,22 @@ export class OrderIdempotencyConflictError extends Error {
   }
 }
 
+// The menu changed while the customer was at checkout. Retrying the same order
+// cannot work; the customer must look at the updated cart first.
+export class OrderPriceChangedError extends Error {
+  constructor() {
+    super("Menu prices have changed. Check your new total, then place your order again.");
+    this.name = "OrderPriceChangedError";
+  }
+}
+
+export class OrderItemUnavailableError extends Error {
+  constructor() {
+    super("An item in your cart has just sold out. Please check your cart.");
+    this.name = "OrderItemUnavailableError";
+  }
+}
+
 export class OrderPersistenceError extends Error {
   constructor() {
     super("The order could not be saved.");

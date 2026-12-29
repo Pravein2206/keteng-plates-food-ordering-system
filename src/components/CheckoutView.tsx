@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { getBrowserStorage } from "@/lib/cart-storage";
 import { saveOrder, type SavedOrder } from "@/lib/pending-order";
 import {
@@ -46,6 +46,16 @@ const initialFormValues: DeliveryFormValues = {
 const idempotencyStorageKey = "keteng.order-submission-key";
 const customerAccessStoragePrefix = "keteng.customer-access-token";
 
+// Brings a new error on screen: on phones the button is always visible, but the error may not be.
+const scrollToError = (element: HTMLElement | null) => element?.scrollIntoView?.({ block: "center" });
+
+const fieldIds: Record<keyof DeliveryFormValues, string> = {
+  fullName: "full-name",
+  phoneNumber: "phone-number",
+  address: "delivery-address",
+  batchId: "delivery-batches",
+};
+
 function getBatchMessage(reason: DeliveryBatchAvailability["reason"]): string {
   switch (reason) {
     case "expired":
@@ -86,10 +96,11 @@ export function CheckoutView({
 
   const [values, setValues] = useState(initialFormValues);
   const [errors, setErrors] = useState<DeliveryFieldErrors>({});
-  const [checkoutData, setCheckoutData] = useState<CheckoutData | null>(null);
   const [submissionError, setSubmissionError] = useState("");
   const [isIdempotencyConflict, setIsIdempotencyConflict] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // True while new prices load, so nobody can order with the old total.
+  const [isUpdatingPrices, startPriceUpdate] = useTransition();
   // Only used when this phone cannot save the order: the payment step then stays here.
   const [unsavedOrder, setUnsavedOrder] = useState<SavedOrder | null>(null);
   const [isOpeningPayment, setIsOpeningPayment] = useState(false);
@@ -106,36 +117,28 @@ export function CheckoutView({
   ) => {
     setValues((current) => ({ ...current, [key]: value }));
     setErrors({});
-    setCheckoutData(null);
     setSubmissionError("");
     setIsIdempotencyConflict(false);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setCheckoutData(null);
+  const handlePlaceOrder = async () => {
+    if (isSubmitting || isUpdatingPrices || !isCartValid) return;
     setSubmissionError("");
     setIsIdempotencyConflict(false);
-    if (!isCartValid) return;
 
     const validation = validateDeliveryDetails(values, new Date(), deliveryBatches);
     setNow(new Date());
     if (!validation.valid) {
       setErrors(validation.errors);
+      const firstField = (Object.keys(fieldIds) as (keyof DeliveryFormValues)[]).find((key) => validation.errors[key]);
+      if (firstField) document.getElementById(fieldIds[firstField])?.focus();
       return;
     }
-
     setErrors({});
-    setCheckoutData({
+    const checkoutData: CheckoutData = {
       items: lines.map(({ itemId, quantity }) => ({ itemId, quantity })),
       delivery: validation.details,
-    });
-  };
-
-  const handlePlaceOrder = async () => {
-    if (!checkoutData || isSubmitting) return;
-    setSubmissionError("");
-    setIsIdempotencyConflict(false);
+    };
     setIsSubmitting(true);
 
     try {
@@ -156,7 +159,7 @@ export function CheckoutView({
           "Content-Type": "application/json",
           "Idempotency-Key": idempotencyKey,
         },
-        body: JSON.stringify({ ...checkoutData, customerAccessToken }),
+        body: JSON.stringify({ ...checkoutData, customerAccessToken, expectedTotalSen: total?.totalSen }),
       });
       const result: unknown = await response.json();
       if (!response.ok) {
@@ -168,6 +171,11 @@ export function CheckoutView({
             ? result.error
             : "We could not confirm that your order was saved. Retry with the same checkout details.";
         setSubmissionError(message);
+        if (typeof result === "object" && result !== null && "code" in result && result.code === "menu_changed") {
+          // Load the new prices and sold-out items. The customer sees the new total and decides again.
+          startPriceUpdate(() => router.refresh());
+          return;
+        }
         setIsIdempotencyConflict(response.status === 409);
         return;
       }
@@ -191,7 +199,8 @@ export function CheckoutView({
         totalSen: result.totalSen,
         batchLabel: checkoutData.delivery.deliveryBatchLabel,
         items: cartLines.map(({ item, quantity, lineTotalSen }) => ({
-          name: item.name,
+          // With the menu code: a set and an add-on can share a name.
+          name: `${item.code} ${item.name}`,
           quantity,
           lineTotalSen,
         })),
@@ -288,6 +297,13 @@ export function CheckoutView({
   const selectedBatchAvailability = selectedBatch
     ? getDeliveryBatchAvailability(selectedBatch, now)
     : null;
+  const isBusy = isSubmitting || isUpdatingPrices;
+  // The total is on the button, so customers always see it before they order.
+  const placeOrderLabel = isSubmitting
+    ? "Submitting order…"
+    : isUpdatingPrices
+      ? "Updating prices…"
+      : `Place order · ${formatRinggit(total.totalSen)}`;
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 sm:px-6 sm:py-8 lg:px-8 lg:pb-10">
@@ -302,7 +318,7 @@ export function CheckoutView({
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <form id="checkout-details" onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+        <form onSubmit={(event) => event.preventDefault()} noValidate className="flex flex-col gap-5">
           <section className="rounded-3xl border border-border bg-surface p-4 shadow-card sm:p-6">
             <h2 className="text-xl font-bold text-brand-green-dark">Your details</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -381,10 +397,18 @@ export function CheckoutView({
           </section>
 
           <fieldset
+            id="delivery-batches"
+            tabIndex={-1}
             aria-describedby={errors.batchId ? "batch-error" : undefined}
-            className="rounded-3xl border border-border bg-surface p-4 shadow-card sm:p-6"
+            className="rounded-3xl border border-border bg-surface p-4 shadow-card outline-none sm:p-6"
           >
             <legend className="px-1 text-lg font-bold text-brand-green-dark">Delivery batch</legend>
+            {/* Above the choices: below them, the phone button would cover it. */}
+            {errors.batchId ? (
+              <p id="batch-error" role="alert" className="state-enter mb-3 text-sm font-semibold text-brand-rust">
+                {errors.batchId}
+              </p>
+            ) : null}
             <div className="grid gap-2 sm:grid-cols-2">
               {deliveryBatches.map((batch) => {
                 const availability = getDeliveryBatchAvailability(batch, now);
@@ -419,50 +443,29 @@ export function CheckoutView({
                 );
               })}
             </div>
-            {errors.batchId ? (
-              <p id="batch-error" role="alert" className="state-enter mt-2 text-sm text-brand-rust">
-                {errors.batchId}
-              </p>
-            ) : null}
           </fieldset>
 
+          {/* Only a tap places the order. Pressing Enter in a field does nothing. */}
           <button
-            type="submit"
-            disabled={!isCartValid}
-            className="touch-feedback hidden min-h-12 rounded-xl bg-brand-green px-5 font-bold text-white hover:bg-brand-green-dark disabled:cursor-not-allowed disabled:bg-[#e8e2d9] disabled:text-[#9a9f99] sm:flex sm:items-center sm:justify-center"
+            type="button"
+            onClick={handlePlaceOrder}
+            disabled={isBusy}
+            className="touch-feedback hidden min-h-12 rounded-xl bg-brand-green px-5 font-bold text-white hover:bg-brand-green-dark disabled:cursor-wait disabled:opacity-60 sm:flex sm:items-center sm:justify-center"
           >
-            Review delivery details
+            {placeOrderLabel}
           </button>
 
-          {checkoutData ? (
-            <div className="state-enter flex flex-col gap-3">
-              <p
-                role="status"
-                className="rounded-xl border border-[#f1d0a6] bg-[#fff8e9] p-3 text-sm text-[#875a16]"
-              >
-                Review complete for {checkoutData.delivery.deliveryBatchLabel}. Your order has not
-                been submitted yet.
-              </p>
-              <button
-                type="button"
-                onClick={handlePlaceOrder}
-                disabled={isSubmitting}
-                className="touch-feedback min-h-12 rounded-xl bg-brand-green px-5 font-semibold text-white hover:bg-brand-green-dark disabled:cursor-wait disabled:opacity-60"
-              >
-                {isSubmitting ? "Submitting order…" : "Place order"}
-              </button>
-            </div>
-          ) : null}
           {submissionError ? (
             <div
+              ref={scrollToError}
               role="alert"
-              className="state-enter rounded-xl border border-[#efc8b7] bg-brand-orange-soft p-3 text-sm text-[#8b3f22]"
+              className="state-enter scroll-mt-24 rounded-xl border border-[#efc8b7] bg-brand-orange-soft p-3 text-sm text-[#8b3f22]"
             >
               <p>{submissionError}</p>
               {isIdempotencyConflict ? (
                 <p className="mt-2">
-                  If you need to submit these changed details as a new order, review them and start a
-                  new submission key.
+                  If you need to submit these changed details as a new order, check them and start a
+                  new submission.
                 </p>
               ) : null}
               {isIdempotencyConflict ? (
@@ -536,31 +539,16 @@ export function CheckoutView({
           </div>
         </aside>
       </div>
-      {!checkoutData ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
-          <button
-            type="submit"
-            form="checkout-details"
-            disabled={!isCartValid}
-            aria-label="Review delivery details on mobile"
-            className="touch-feedback mx-auto flex min-h-12 w-full max-w-md items-center justify-center rounded-xl bg-brand-green px-5 font-bold text-white shadow-card disabled:bg-[#e8e2d9] disabled:text-[#9a9f99]"
-          >
-            Review delivery details
-          </button>
-        </div>
-      ) : (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
-          <button
-            type="button"
-            onClick={handlePlaceOrder}
-            disabled={isSubmitting}
-            aria-label="Place order on mobile"
-            className="touch-feedback mx-auto flex min-h-12 w-full max-w-md items-center justify-center rounded-xl bg-brand-green px-5 font-bold text-white shadow-card hover:bg-brand-green-dark disabled:cursor-wait disabled:opacity-60"
-          >
-            {isSubmitting ? "Submitting order…" : "Place order"}
-          </button>
-        </div>
-      )}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
+        <button
+          type="button"
+          onClick={handlePlaceOrder}
+          disabled={isBusy}
+          className="touch-feedback mx-auto flex min-h-12 w-full max-w-md items-center justify-center rounded-xl bg-brand-green px-5 font-bold text-white shadow-card hover:bg-brand-green-dark disabled:cursor-wait disabled:opacity-60"
+        >
+          {placeOrderLabel}
+        </button>
+      </div>
     </main>
   );
 }

@@ -165,7 +165,12 @@ export function PaymentReviewPanel({ order }: { order: PaymentReviewOrder }) {
           {isSaving ? (
             <span className="text-sm font-semibold text-text-muted">Updating payment…</span>
           ) : (
-            <span key={order.paymentStatus} className="state-enter inline-block">
+            // No pill for "Needs review": it looked like a button that did nothing, and the
+            // yellow card with Verify / Reject already says it. Screen readers still hear it.
+            <span
+              key={order.paymentStatus}
+              className={order.paymentStatus === "pending_review" ? "sr-only" : "state-enter inline-block"}
+            >
               <PaymentStatusBadge status={order.paymentStatus} />
             </span>
           )}

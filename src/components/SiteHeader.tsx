@@ -13,7 +13,7 @@ export function SiteHeader() {
   const { lines } = useCart();
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
 
-  // Staff pages get their own header (Orders · Kitchen · Sign out).
+  // Staff pages get their own header (Orders · Kitchen · Sales · Menu · Sign out).
   if (pathname === "/staff" || pathname?.startsWith("/staff/")) {
     return <StaffHeader pathname={pathname} />;
   }

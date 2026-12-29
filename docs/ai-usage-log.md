@@ -725,3 +725,135 @@ changing the original US05 or US06 branches, applying migrations, or integrating
 - The standard production build stopped when it could not reach Google Fonts. An offline production
   build passed with the bundled Geist font and placeholder Supabase settings supplied to the build
   process. These checks used mocks or fixtures for Supabase. Migration 0009 was not applied.
+
+## 2026-12-28: Sprint 3 admin work: menu editing, order PDF, sales dashboard (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+### Task
+- Issues #47-51 (order summary PDF), #66-69 (sales report), #75-79 (US09 menu editing), plus fixes.
+
+### Prompt / approach
+- Shared Mutallib's task split and the owner's comments. The agent read the issues and the code, then
+  wrote a plan with questions. Pravein answered them and shared an example dashboard before any code
+  was written.
+
+### What the agent produced
+- Staff **Menu** page: change one item's price or availability, with a warning if someone else
+  changed it first.
+- One PDF layout for customers and staff, built from the saved order.
+- Staff **Sales** page: daily, monthly and yearly totals, charts, best sellers and the day's orders.
+- Migrations 0010 and 0011 (written, **not applied** to Supabase).
+- Fixes: a price change during checkout now asks the customer to check the new total; a sold-out item
+  no longer says "retry"; the "Needs review" pill that looked like a button is gone.
+
+### What we corrected
+- Pravein kept name and phone in the PDF, replaced the saved picture with the PDF, and removed the
+  suggested maximum price because the owner never asked for one.
+- Looking at the real screens found a bug the tests had missed ("RM,336.51"). It now has a test.
+
+### Verification
+- `npm test`: 460 tests passed. Lint passed.
+- All 11 migrations ran in order in a temporary in-memory Postgres with a simplified stand-in for
+  Supabase sign-in and storage. 37 checks on the new functions passed (permissions, conflicts, old
+  prices kept, Malaysia midnight).
+- Production build passed from a clean checkout. 20 checks passed against the running build with a fake
+  local database: PDFs, sign-in rules, sales pages, menu edits and checkout after a price change.
+- **Not tested yet:** the same steps against the real Supabase project, which needs the migrations.
+
+### What we learned
+- A test that passes does not mean the screen looks right. Check the page as well.
+- Supabase returns at most 1,000 rows per request, so monthly totals are added up in the database.
+
+## 2026-12-28: Sprint 3 full check with example sales (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+### Task
+- Find out why the Monthly and Yearly sales pages fail, and test every business rule with example sales.
+
+### Prompt / approach
+- Read the error in the server log. Then ran the production build against a practice database: real
+  Postgres in memory, our 11 migrations and security rules, and about 53,000 made-up orders. The
+  Supabase sign-in, storage and web API were small stand-ins. The shop's data was not touched.
+
+### What the agent found and fixed
+- Monthly and Yearly fail because migration 0010 is not applied to Supabase yet. The page is correct.
+- If an order was saved but the reply was lost, and then the price changed, a retry said "prices have
+  changed". The price check now runs inside the database, together with saving the order.
+- "Ayam Cheesy" is both a set (M2) and an add-on (MY2). Best sellers, the PDF and the order cards now
+  show the menu code.
+- Large amounts broke the layout on phones: the total split over two lines, chart labels overlapped,
+  and the chart scale was twice as high as needed.
+
+### Verification
+- 461 automated tests, lint and type checks passed. 37 database checks passed.
+- 92 checks passed on the running site: sign-in, sales totals compared with separate database sums,
+  ordering rules, menu editing, receipts, delivery steps and PDFs.
+- Looked at the sales, menu, checkout and payment pages in a browser at phone size.
+- **Not tested yet:** the real Supabase project, which needs migrations 0010 and 0011.
+
+### What we learned
+- Small sample numbers hide layout problems. Test with realistic amounts.
+
+## 2026-12-28: Payment details on the order PDF (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+- **Task:** Pravein reported that the PDF did not show the payment for verified orders.
+- **Cause:** it only said "Payment Confirmed" in one plain line, like any other status.
+- **What changed:** verified orders now show a PAID mark, "Total paid", the payment reference and when
+  staff verified the payment. Orders that are not verified show none of these. Migration 0010 was updated
+  (it is not applied to Supabase yet).
+- **Verification:** 465 automated tests, 37 database checks and 92 checks on the practice site passed.
+- **What we learned:** a status that is technically there can still be missed. Make the important one stand out.
+
+## 2026-12-28: Payment proof page in the staff PDF (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+- **Task:** Pravein asked for the payment proof inside the PDF, so the PDF is the final proof.
+- **What changed:** the staff PDF of a verified order has a second page with the customer's receipt photo,
+  the total, the payment reference and the verified time. No new migration is needed.
+- **Decisions:** only staff get the receipt photo, because receipts are private to staff. A PDF receipt, a
+  damaged photo or a deleted file gets a short note instead of the photo.
+- **What we corrected:** the PDF library silently left a blank page for a damaged photo. It now says so.
+- **Verification:** 475 automated tests and 97 checks on the practice site passed. Sample receipts only.
+- **Not tested yet:** receipts stored in the real Supabase project.
+
+## 2026-12-28: PDF receipts inside the staff PDF (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+- **Task:** Pravein approved adding `pdf-lib`, so receipts uploaded as PDF files are included too.
+- **What changed:** the pages of a PDF receipt are added after the payment proof page (first 10 pages at most).
+- **Decisions:** a locked, damaged or very large receipt gets a note telling staff to use View receipt.
+  "Very large" means the finished PDF would pass 4 MB, because Vercel refuses replies above 4.5 MB.
+- **Verification:** 479 automated tests and 100 checks on the practice site passed. Sample receipts only.
+- **Not tested yet:** real bank PDF receipts and the real Supabase project.
+
+## 2026-12-28: Final check of all 14 Sprint 3 issues (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+- **Task:** check every assigned GitHub issue against the code, run every check again, and prepare the pull
+  request text.
+- **Produced:** `docs/sprint3-admin-summary.md`, which links each issue to what was done.
+- **What we corrected:** the customer's saved order listed "Ayam Cheesy" twice with no difference. It now shows
+  the menu codes M2 and MY2.
+- **Verification:** 479 automated tests, 48 database checks, 100 checks on the practice site, a clean install and
+  a production build all passed. Made-up data only.
+- **Not tested yet:** the real Supabase project. Pravein will run migrations 0010 and 0011 when we decide to push.
+
+## 2026-12-28: One-tap checkout and pull request (feature/sprint3-admin)
+
+**Agent:** Claude Code (Opus 5.6), working with Pravein
+
+- **Task:** remove the unnecessary review button, run the final check, push the branch and open the pull request.
+  Pravein ran migrations 0010 and 0011 on Supabase.
+- **Decision:** the site had several things called "review", so the agent asked. Pravein chose "Review delivery
+  details" at checkout.
+- **What changed:** customers fill in the form and tap **Place order** once. The total is on the button.
+- **What we corrected:** on phones, the missing-batch message was hidden behind the button. It is now above the
+  choices.
+- **Verification:** 480 automated tests, 48 database checks, 100 practice-site checks and a production build passed.
